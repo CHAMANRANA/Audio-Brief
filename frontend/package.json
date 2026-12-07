@@ -11,15 +11,14 @@
   },
   "dependencies": {
     "@popperjs/core": "^2.11.8",
-    "@wavesurfer/react": "^1.0.14",
     "axios": "^1.21.1",
     "bootstrap": "^5.3.9",
     "jotai": "^3.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-modern-audio-player": "^2.4.4",
     "react-router": "^8.5.2",
-    "react-toastify": "^11.2.0",
-    "wavesurfer.js": "^8.1.0"
+    "react-toastify": "^11.2.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

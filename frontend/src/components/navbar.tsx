@@ -7,7 +7,7 @@ export function Navbar() {
         <>
             <nav className="navbar navbar-expand-lg bg-light">
                 <div className="container-fluid">
-                    <a className="navbar-brand" href="#">
+                    <a className="navbar-brand">
                         <img src="favicon.svg" alt="Logo" width="30" height="24" />
                     </a>
                     <button className="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
@@ -22,7 +22,7 @@ export function Navbar() {
                                 <Link className="nav-link active" aria-current="page" to="/configure">Configure</Link>
                             </li>
                             {isFixture && (<li className="nav-item">
-                                <Link className="nav-link disabled" to="#" aria-current="page">Fixture Enabled</Link>
+                                <Link className="nav-link disabled" to="" aria-current="page">Fixture Enabled</Link>
                             </li>)}
                         </ul>
                     </div>

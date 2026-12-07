@@ -1,0 +1,11 @@
+
+.audio-player-full-width .rmap-interface-grid {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.audio-player-full-width .rmap-interface-grid>div {
+
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}

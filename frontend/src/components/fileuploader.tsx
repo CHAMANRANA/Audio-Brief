@@ -1,26 +1,31 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import axios from 'axios';
-import { useAtom, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Transcript } from './transcript';
 import type { Segment, AudioOut } from './interface';
 import sampleTranscript from '../fixtures/sampleTranscript_2.json'
 import { isFixture } from '../App';
 import { formatTime } from '../utils/formatTime';
-import { useWavesurfer } from '@wavesurfer/react';
-import { audioUrlAtom, isPlayingAtom, currentTimeAtom, wavesurferAtom, segmentsAtom, diarizeAtom } from '../atoms/playerAtoms';
+import ModernAudioPlayer from 'react-modern-audio-player';
+import { PlayerBridge } from './playerBridge';
+import { audioUrlAtom, isPlayingAtom, currentTimeAtom, durationAtom, playbackRateAtom, playerApiAtom, segmentsAtom, diarizeAtom } from '../atoms/playerAtoms';
 import { toast } from 'react-toastify';
+import '../css/player.css';
+
+const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
 
 
 export default function AudioPlayer() {
-    const containerRef = useRef<HTMLDivElement>(null);
     const [file, setFile] = useState<File | null>(null);
     const [transcribe, setTranscribe] = useState<boolean>(false);
     const [selected, setSelected] = useState<string>('option1')
     const [audioUrl, setAudioUrl] = useAtom(audioUrlAtom);
 
-    const setIsPlayingAtom = useSetAtom(isPlayingAtom);
-    const setCurrentTimeAtom = useSetAtom(currentTimeAtom);
-    const setWavesurferAtom = useSetAtom(wavesurferAtom);
+    const isPlaying = useAtomValue(isPlayingAtom);
+    const currentTime = useAtomValue(currentTimeAtom);
+    const duration = useAtomValue(durationAtom);
+    const playbackRate = useAtomValue(playbackRateAtom);
+    const playerApi = useAtomValue(playerApiAtom);
 
     const setSegmentsAtom = useSetAtom(segmentsAtom);
     const setDiarizeAtom = useSetAtom(diarizeAtom);
@@ -28,27 +33,10 @@ export default function AudioPlayer() {
     type Status = 'Upload' | 'Processing'
     const [audioStatus, setAudioStatus] = useState<Status>('Upload')
 
-
-    const { wavesurfer, isPlaying, currentTime, isReady } = useWavesurfer({
-        container: containerRef,
-        height: 100,
-        waveColor: '#2111d1',
-        progressColor: '#1b1a1f',
-        url: audioUrl,
-    });
-
-    // Copy hook values into atoms so other files can read them
-    useEffect(() => {
-        setIsPlayingAtom(isPlaying);
-    }, [isPlaying, setIsPlayingAtom]);
-
-    useEffect(() => {
-        setCurrentTimeAtom(currentTime);
-    }, [currentTime, setCurrentTimeAtom]);
-
-    useEffect(() => {
-        setWavesurferAtom(wavesurfer ?? null);
-    }, [wavesurfer, setWavesurferAtom]);
+    const playList = useMemo(
+        () => [{ id: 1, src: audioUrl, name: file?.name ?? 'Audio' }],
+        [audioUrl, file]
+    );
 
 
     // Handle local audio file selection
@@ -62,61 +50,21 @@ export default function AudioPlayer() {
     };
 
     const onPlayPause = () => {
-        wavesurfer?.playPause();
+        playerApi.togglePlay();
+    };
 
+    const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
+    const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (duration <= 0) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        playerApi.seek(ratio * duration);
     };
 
     function clear() {
         setTranscribe(false);
     }
-
-
-    useEffect(() => {
-        if (!wavesurfer || !isReady) return;
-
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.repeat) return;
-            switch (e.key) {
-                case ' ':
-                    e.preventDefault();
-                    wavesurfer.playPause();
-                    break;
-                case 'ArrowLeft': {
-                    e.preventDefault();
-                    const actualTime = wavesurfer.getCurrentTime();
-                    if (actualTime - 1 <= 0) {
-                        wavesurfer.setTime(0);
-                        setCurrentTimeAtom(0);
-                        toast.info("you reached begging of audio");
-                        break;
-                    }
-                    wavesurfer.setTime(actualTime - 1);
-                    setCurrentTimeAtom(actualTime - 1);
-                    break;
-                }
-                case 'ArrowRight': {
-                    e.preventDefault();
-                    const actualTime = wavesurfer.getCurrentTime();
-                    const duration = wavesurfer.getDuration();
-                    if (actualTime + 1 >= duration) {
-                        wavesurfer.setTime(duration);
-                        setCurrentTimeAtom(duration);
-                        toast.info("you reached end of audio");
-                        break;
-                    }
-                    wavesurfer.setTime(actualTime + 1);
-                    setCurrentTimeAtom(actualTime + 1);
-                    break;
-                }
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [wavesurfer, isReady, setCurrentTimeAtom]);
 
 
     async function uploadAudio() {
@@ -176,22 +124,81 @@ export default function AudioPlayer() {
     }
 
     return (
-        <div className='d-flex flex-column gap-3'>
+        <div className='container d-flex flex-column gap-3'>
 
-            <div>
-                <h3 className="text-center m-2">Choose a Audio file</h3>
-                <input className='form-control' type="file" accept="audio/*" onChange={handleFileChange} />
+            <div className='row justify-content-center'>
+                <div className='col-12 col-md-10 col-lg-8'>
+                    <h3 className="text-center m-2">Choose a Audio file</h3>
+                    <input className='form-control' type="file" accept="audio/*" onChange={handleFileChange} />
+                </div>
             </div>
 
 
-            {/* Waveform renders inside this div */}
-            <div role="button" style={{ margin: '20px 0' }} ref={containerRef} />
+            {/* Waveform player */}
+            {audioUrl && (
+                <div className='d-flex flex-column gap-2'>
+                    <ModernAudioPlayer
+                        key={audioUrl}
+                        playList={playList}
+                        audioInitialState={{ curPlayId: 1 }}
+                        activeUI={{ all: false, progress: 'waveform' }}
+                        rootContainerProps={{
+                            className: 'audio-player-full-width',
+                            style: {
+                                margin: '20px 0 0',
+                                '--rm-audio-player-interface-container': 'transparent',
+                                '--rm-audio-player-waveform-background': '#2111d1',
+                                '--rm-audio-player-waveform-bar': '#1b1a1f',
+                            } as React.CSSProperties,
+                        }}
+                    >
+                        <PlayerBridge />
+                    </ModernAudioPlayer>
+
+                    <div
+                        className='progress'
+                        role='progressbar'
+                        aria-label='Audio timeline'
+                        aria-valuenow={Math.round(progressPercent)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        style={{ height: '8px', cursor: 'pointer' }}
+                        onClick={handleSeek}
+                    >
+                        <div className='progress-bar' style={{ width: `${progressPercent}%` }} />
+                    </div>
+
+                    <div className='text-center'>
+                        Time: {formatTime(currentTime)}/{formatTime(duration)}
+                    </div>
+                </div>
+            )}
 
             {audioUrl && (
-                <div className='d-flex gap-2'>
+                <div className='d-flex flex-wrap justify-content-center align-items-center gap-2'>
                     <button className='btn btn-primary' onClick={onPlayPause}>
                         {isPlaying ? 'Pause' : 'Play'}
                     </button>
+
+                    <div className="dropdown">
+                        <button className="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            {playbackRate}x
+                        </button>
+                        <ul className="dropdown-menu">
+                            {SPEEDS.map((speed) => (
+                                <li key={speed}>
+                                    <button
+                                        type="button"
+                                        className={`dropdown-item ${playbackRate === speed ? 'active' : ''}`}
+                                        onClick={() => playerApi.setPlaybackRate(speed)}
+                                    >
+                                        {speed}x
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+
                     <button className={audioStatus === "Upload" ? "btn btn-success" : "btn btn-success disabled"} onClick={uploadAudio}>
                         {audioStatus === "Upload" ? 'Process' : "Processing"}
                     </button>
@@ -207,9 +214,6 @@ export default function AudioPlayer() {
 
 
                     {transcribe && <button onClick={clear} className='btn btn-danger'>Clear</button>}
-                    <span style={{ marginLeft: '10px' }}>
-                        Time: {formatTime(currentTime)}/{formatTime(wavesurfer?.getDuration() as number)}
-                    </span>
                 </div>
             )}
 
