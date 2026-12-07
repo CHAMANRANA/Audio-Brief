@@ -1,8 +1,19 @@
 import { useEffect } from 'react';
 import { useSetAtom } from 'jotai';
 import { useAudioPlayer } from 'react-modern-audio-player';
-import { toast } from 'react-toastify';
 import { currentTimeAtom, durationAtom, isPlayingAtom, playbackRateAtom, playerApiAtom } from '../atoms/playerAtoms';
+
+/** The player's own seek slider, which carries its built-in arrow shortcuts. */
+const SEEK_SLIDER_ID = 'rm-waveform';
+
+function isTypingTarget(target: EventTarget | null) {
+    return (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+    );
+}
 
 /**
  * Lives inside <AudioPlayer> so it can read the player state through
@@ -33,8 +44,7 @@ export function PlayerBridge() {
         setPlaybackRateAtom(playbackRate);
     }, [playbackRate, setPlaybackRateAtom]);
 
-    // Publish the player's current controls. Returning the previous object when
-    // the functions are unchanged keeps subscribers from re-rendering in a loop.
+
     useEffect(() => {
         setPlayerApi((prev) =>
             prev.seek === seek &&
@@ -45,55 +55,40 @@ export function PlayerBridge() {
         );
     }, [setPlayerApi, seek, togglePlay, setPlaybackRate]);
 
+  
     useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => { 
+        const mapPlayerKey = (e: KeyboardEvent) => {
+            if (isTypingTarget(e.target)) return;
 
-            const target = e.target as HTMLElement | null;
-
-            if (
-                target instanceof HTMLInputElement ||
-                target instanceof HTMLTextAreaElement ||
-                target instanceof HTMLSelectElement ||
-                target?.isContentEditable
-            ) return;
-
-
-            switch (e.key) {
-                case ' ':
-                    e.preventDefault();
-                    togglePlay();
-                    break;
-                case 'ArrowLeft': {
-                    e.preventDefault();
-                    if (currentTime - 1 <= 0 ) {
-                        if (e.repeat) break
-                        seek(0);
-                        toast.info("you reached begging of audio");
-                        break;
-                    }
-                    seek(currentTime - 1);
-                    break;
-                }
-                case 'ArrowRight': {
-                    e.preventDefault();
-                    if (currentTime + 1 >= duration ) {
-                        if(e.repeat) break
-                        seek(Math.max(currentTime, Math.max(0, duration - 0.1)));
-                        toast.info("you reached end of audio");
-                        break;
-                    }
-                    seek(currentTime + 1);
-                    break;
-                }
+            if (e.key === ' ') {
+                
+                if (e.target instanceof HTMLElement && e.target.closest('button, a, [role="button"]')) return;
+                if (e.repeat) return;
+                e.preventDefault();
+                e.stopPropagation();
+                togglePlay();
+                return;
             }
+
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+
+            const slider = document.getElementById(SEEK_SLIDER_ID);
+            // Focused slider: its own handler already receives the key.
+            if (!slider || e.target === slider) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+            slider.dispatchEvent(
+                new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true })
+            );
         };
 
-        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('keydown', mapPlayerKey, true);
 
         return () => {
-            window.removeEventListener('keydown', handleKeyDown);
+            window.removeEventListener('keydown', mapPlayerKey, true);
         };
-    }, [currentTime, duration, seek, togglePlay]);
+    }, [togglePlay]);
 
     return null;
 }

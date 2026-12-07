@@ -140,7 +140,7 @@ export default function AudioPlayer() {
                     <ModernAudioPlayer
                         key={audioUrl}
                         playList={playList}
-                        audioInitialState={{ curPlayId: 1 }}
+                        audioInitialState={{ curPlayId: 1, repeatType: 'NONE' }}
                         activeUI={{ all: false, progress: 'waveform' }}
                         rootContainerProps={{
                             className: 'audio-player-full-width',
@@ -152,7 +152,9 @@ export default function AudioPlayer() {
                             } as React.CSSProperties,
                         }}
                     >
-                        <PlayerBridge />
+                        <ModernAudioPlayer.CustomComponent id='player-bridge'>
+                            <PlayerBridge />
+                        </ModernAudioPlayer.CustomComponent>
                     </ModernAudioPlayer>
 
                     <div

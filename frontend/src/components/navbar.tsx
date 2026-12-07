@@ -5,7 +5,7 @@ export function Navbar() {
 
     return (
         <>
-            <nav className="navbar navbar-expand-lg bg-light">
+            <nav className="navbar navbar-expand-lg bg-light sticky-top">
                 <div className="container-fluid">
                     <a className="navbar-brand">
                         <img src="favicon.svg" alt="Logo" width="30" height="24" />
