@@ -1,7 +1,7 @@
 // import type { Segment } from "./interface";
 import { formatTime } from "../utils/formatTime";
 import { mergeSegments } from "../utils/merge";
-import { useAtom, useAtomValue, } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import { playerApiAtom, currentTimeAtom, segmentsAtom, diarizeAtom } from '../atoms/playerAtoms'
 import { speakerAtom } from "../atoms/speakerAtom";
 import React, { useEffect, useMemo, useState } from "react";

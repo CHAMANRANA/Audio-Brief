@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import axios from 'axios';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Transcript } from './transcript';
-import type { Segment, AudioOut, StoredSegmentsData } from './interface';
+import type { Segment, AudioOut, } from './interface';
 import sampleTranscript from '../fixtures/sampleTranscript_2.json'
 import { isFixture } from '../App';
 import { formatTime } from '../utils/formatTime';
@@ -10,6 +10,7 @@ import ModernAudioPlayer from 'react-modern-audio-player';
 import { PlayerBridge } from './playerBridge';
 import { audioUrlAtom, isPlayingAtom, currentTimeAtom, durationAtom, playbackRateAtom, playerApiAtom, segmentsAtom, diarizeAtom } from '../atoms/playerAtoms';
 import { toast } from 'react-toastify';
+import { Save } from './save';
 import '../css/player.css';
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
@@ -31,14 +32,6 @@ export default function AudioPlayer() {
     const setSegmentsAtom = useSetAtom(segmentsAtom);
     const setDiarizeAtom = useSetAtom(diarizeAtom);
 
-    const savedData: StoredSegmentsData | null = JSON.parse(
-        localStorage.getItem("segments") ?? "null"
-    );
-    if (savedData != null) {
-        setDiarizeAtom(savedData["diarize"])
-        setSegmentsAtom(savedData["segments"])
-        
-    }
 
 
     type Status = 'Upload' | 'Processing'
@@ -98,7 +91,6 @@ export default function AudioPlayer() {
             setSegmentsAtom(response["segments"] as Segment[]);
             setTranscribe(true)
             setAudioStatus('Upload')
-            localStorage.setItem("segments", JSON.stringify({ "diarize": true, "segments": response["segments"] }))
             return
         }
 
@@ -124,7 +116,6 @@ export default function AudioPlayer() {
             setSegmentsAtom(response["segments"] as Segment[]);
             setTranscribe(true)
             setAudioStatus('Upload')
-            localStorage.setItem("segments", JSON.stringify({ "diarize": true, "segments": response["segments"] }))
         } catch (error) {
             if (axios.isAxiosError(error)) {
                 console.error("Request failed:", error.response?.status, error.message);
@@ -226,12 +217,12 @@ export default function AudioPlayer() {
                         <label className="btn btn-outline-primary" htmlFor="btnradio2">Diarize</label>
                     </div>
 
-
                     {transcribe && <button onClick={clear} className='btn btn-danger'>Clear</button>}
+                    {transcribe && <Save></Save>}
                 </div>
             )}
 
-            {transcribe || savedData && (<Transcript ></Transcript>)}
+            {transcribe  && (<Transcript ></Transcript>)}
         </div>
     );
 }

@@ -21,8 +21,10 @@ export interface AudioOut {
     "diarize": boolean
 }
 
-export interface StoredSegmentsData {
-  diarize: boolean;
-  segments: Segment[];
+export interface Cue {
+  start: number;
+  end: number;
+  speaker: string;
+  text: string;
 }
 
