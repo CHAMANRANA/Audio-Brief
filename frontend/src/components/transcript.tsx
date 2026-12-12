@@ -4,28 +4,54 @@ import { mergeSegments } from "../utils/merge";
 import { useAtom, useAtomValue, } from 'jotai';
 import { playerApiAtom, currentTimeAtom, segmentsAtom, diarizeAtom } from '../atoms/playerAtoms'
 import { speakerAtom } from "../atoms/speakerAtom";
-import { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { getSpeakers } from "../utils/getSpeaker";
 import { toast } from "react-toastify";
+import Highlighter from "react-highlight-words";
 
 
 
 
+
+function ShowSegment({ text, query }: { text: string; query: string }) {
+    if (!query) return <p>{text}</p>;
+
+    return (
+        <Highlighter
+            searchWords={[query]}
+            caseSensitive={false}
+            autoEscape={true}
+            textToHighlight={text}
+        />
+    );
+}
 
 export function Transcript() {
 
     const segments = useAtomValue(segmentsAtom)
     const diarize = useAtomValue(diarizeAtom)
 
-    const merged_Segments = mergeSegments(segments)
+    const mergedSegments = useMemo(() => mergeSegments(segments), [segments]);
+    const [appliedQuery, setAppliedQuery] = useState("");
+
+    const visibleSegments = useMemo(() => {
+        const searchText = appliedQuery.trim().toLowerCase();
+        if (!searchText) return mergedSegments;
+
+        return mergedSegments.filter((segment) =>
+            segment.text.toLowerCase().includes(searchText)
+        );
+    }, [mergedSegments, appliedQuery]);
+
     const playerApi = useAtomValue(playerApiAtom);
     const currentTime = useAtomValue(currentTimeAtom);
 
     const [records, setRecords] = useAtom(speakerAtom)
 
     const [selectedSpeaker, setSelectedSpeaker] = useState<string>("SPEAKER_00")
-    const [speaker,setSpeaker] = useState<string>(records[selectedSpeaker])
+    const [speaker, setSpeaker] = useState<string>(records[selectedSpeaker])
 
+    const [query, setQuery] = useState("")
 
 
     useEffect(
@@ -34,39 +60,72 @@ export function Transcript() {
         }
         , [segments, setRecords])
 
-    
-    function updateRecord(){
 
-        if (speaker.trim() === "" ) {
+
+
+
+    function updateRecord() {
+
+        if (speaker.trim() === "") {
             toast.error(`Speaker cannot be empty`)
             setSpeaker(records[selectedSpeaker])
-            return   
+            return
         }
 
-        if (records[selectedSpeaker].toLocaleLowerCase() === speaker.toLocaleLowerCase() ){
+        if (records[selectedSpeaker].toLocaleLowerCase() === speaker.toLocaleLowerCase()) {
             toast.error(`${selectedSpeaker} is already name of speaker`)
             return
         }
-        setRecords({...records , [selectedSpeaker] : speaker.trim() });
-        toast.success(`Updated ${selectedSpeaker} : ${speaker} `); 
+        setRecords({ ...records, [selectedSpeaker]: speaker.trim() });
+        toast.success(`Updated ${selectedSpeaker} : ${speaker} `);
     }
 
-    function resetRecord(){
+    function resetRecord() {
         setRecords(getSpeakers(segments));
         setSpeaker(selectedSpeaker)
     }
 
+    function handleSearchChange(e: React.ChangeEvent<HTMLInputElement>) {
+        setQuery(e.target.value);
+    }
+
+    function search(e: React.SubmitEvent<HTMLFormElement>) {
+        e.preventDefault();
+
+        const searchText = query.trim();
+        if (!searchText) {
+            setAppliedQuery("");
+            toast.info("Query cannot be empty");
+            return;
+        }
+
+        const normalizedQuery = searchText.toLowerCase();
+        const hasResults = mergedSegments.some((segment) =>
+            segment.text.toLowerCase().includes(normalizedQuery)
+        );
+
+        if (!hasResults) {
+            toast.info(`No result found for query - ${searchText}`);
+            return;
+        }
+
+        setAppliedQuery(searchText);
+        toast.success("Results found");
+    }
+
 
     if (!diarize) {
+        if (mergedSegments.length === 0) return <p>No transcript available.</p>;
+
         let text = '';
-        merged_Segments.forEach((e) => {
+        mergedSegments.forEach((e) => {
             text += ('' + e.text);
         })
         return (
             <div className="row justify-content-center">
                 <div className="col-12 col-md-10 col-lg-8">
                     <div className="bg-light border p-2">
-                        <p>{formatTime(merged_Segments[0].start)}-{formatTime(merged_Segments[merged_Segments.length - 1].end)} · {(merged_Segments[merged_Segments.length - 1].end - merged_Segments[0].start).toFixed(1)}s</p>
+                        <p>{formatTime(mergedSegments[0].start)}-{formatTime(mergedSegments[mergedSegments.length - 1].end)} · {(mergedSegments[mergedSegments.length - 1].end - mergedSegments[0].start).toFixed(1)}s</p>
                         <p>{text}</p>
                     </div>
                 </div>
@@ -87,7 +146,7 @@ export function Transcript() {
                             Object.entries(records).map(([key, value]) => {
                                 if (key === "" || value == "") return
                                 return <li key={key}>
-                                    <button type="button" onClick={() => {setSelectedSpeaker(key.trim()); setSpeaker(records[key].trim())} } className={`dropdown-item ${selectedSpeaker === value ? 'active' : ""}`} >{key}</button>
+                                    <button type="button" onClick={() => { setSelectedSpeaker(key.trim()); setSpeaker(records[key].trim()) }} className={`dropdown-item ${selectedSpeaker === value ? 'active' : ""}`} >{key}</button>
                                 </li>
                             })
                         }
@@ -96,16 +155,24 @@ export function Transcript() {
                 </div>
 
                 <div className="d-flex flex-row gap-2">
-                    <input type="text"  onChange={(e)=>  setSpeaker(e.target.value)} className="form-control"  value={speaker} />
+                    <input type="text" onChange={(e) => setSpeaker(e.target.value)} className="form-control" value={speaker} />
                     <button type="button" className="btn btn-outline-success" onClick={updateRecord}>Update</button>
                     <button type="button" className="btn btn-outline-danger" onClick={resetRecord}>Reset</button>
                 </div>
+
+
+                <form className="d-flex" onSubmit={(e) => { search(e) }} role="search">
+                    <input className="form-control me-2" onChange={(e) => handleSearchChange(e)} value={query} type="search" placeholder="Search" name="search" aria-label="Search" />
+                    <button className="btn btn-outline-success" type="submit">Search</button>
+                </form>
             </div>
+
+
 
 
             <div className="row justify-content-center">
                 <div className="col-12 col-md-10 col-lg-8 d-flex flex-column gap-2">
-                    {merged_Segments.map((e) => {
+                    {visibleSegments.map((e) => {
                         const isActive = currentTime >= e.start && currentTime <= e.end;
                         return (
                             <div role="button" key={e.start} onClick={() => { playerApi.seek(e.start); }} className={`w-100 p-3 rounded-3 border transcript-segment  ${isActive
@@ -113,7 +180,7 @@ export function Transcript() {
                                 : "bg-body border-secondary-subtle"
                                 }`}>
                                 <p>{records[e.speaker as string]} · {formatTime(e.start)} - {formatTime(e.end)}  · {(e.end - e.start).toFixed(1)}s</p>
-                                <p>{e.text}</p>
+                                <ShowSegment text={e.text} query={appliedQuery} />
                             </div>
 
                         )

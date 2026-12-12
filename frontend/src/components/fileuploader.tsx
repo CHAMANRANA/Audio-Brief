@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import axios from 'axios';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Transcript } from './transcript';
-import type { Segment, AudioOut } from './interface';
+import type { Segment, AudioOut, StoredSegmentsData } from './interface';
 import sampleTranscript from '../fixtures/sampleTranscript_2.json'
 import { isFixture } from '../App';
 import { formatTime } from '../utils/formatTime';
@@ -19,6 +19,7 @@ export default function AudioPlayer() {
     const [file, setFile] = useState<File | null>(null);
     const [transcribe, setTranscribe] = useState<boolean>(false);
     const [selected, setSelected] = useState<string>('option1')
+
     const [audioUrl, setAudioUrl] = useAtom(audioUrlAtom);
 
     const isPlaying = useAtomValue(isPlayingAtom);
@@ -29,6 +30,16 @@ export default function AudioPlayer() {
 
     const setSegmentsAtom = useSetAtom(segmentsAtom);
     const setDiarizeAtom = useSetAtom(diarizeAtom);
+
+    const savedData: StoredSegmentsData | null = JSON.parse(
+        localStorage.getItem("segments") ?? "null"
+    );
+    if (savedData != null) {
+        setDiarizeAtom(savedData["diarize"])
+        setSegmentsAtom(savedData["segments"])
+        
+    }
+
 
     type Status = 'Upload' | 'Processing'
     const [audioStatus, setAudioStatus] = useState<Status>('Upload')
@@ -87,7 +98,7 @@ export default function AudioPlayer() {
             setSegmentsAtom(response["segments"] as Segment[]);
             setTranscribe(true)
             setAudioStatus('Upload')
-
+            localStorage.setItem("segments", JSON.stringify({ "diarize": true, "segments": response["segments"] }))
             return
         }
 
@@ -113,6 +124,7 @@ export default function AudioPlayer() {
             setSegmentsAtom(response["segments"] as Segment[]);
             setTranscribe(true)
             setAudioStatus('Upload')
+            localStorage.setItem("segments", JSON.stringify({ "diarize": true, "segments": response["segments"] }))
         } catch (error) {
             if (axios.isAxiosError(error)) {
                 console.error("Request failed:", error.response?.status, error.message);
@@ -219,7 +231,7 @@ export default function AudioPlayer() {
                 </div>
             )}
 
-            {transcribe && (<Transcript ></Transcript>)}
+            {transcribe || savedData && (<Transcript ></Transcript>)}
         </div>
     );
 }

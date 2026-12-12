@@ -20,3 +20,9 @@ export interface AudioOut {
     "segments": Segment[],
     "diarize": boolean
 }
+
+export interface StoredSegmentsData {
+  diarize: boolean;
+  segments: Segment[];
+}
+
