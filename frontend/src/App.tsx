@@ -5,6 +5,8 @@ import { Configure } from './pages/Configure'
 
 
 
+
+
 // importing bootstrap css and js
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap/dist/js/bootstrap.bundle.min.js'
@@ -12,10 +14,8 @@ import 'bootstrap/dist/js/bootstrap.bundle.min.js'
 export const isFixture = import.meta.env.VITE_USE_FIXTURE === 'true';
 
 
-
 function App() {
-
-
+  
   return (
     <>
       <Navbar />

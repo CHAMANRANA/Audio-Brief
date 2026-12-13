@@ -4,7 +4,7 @@ import { mergeSegments } from "../utils/merge";
 import { useAtom, useAtomValue } from 'jotai';
 import { playerApiAtom, currentTimeAtom, segmentsAtom, diarizeAtom } from '../atoms/playerAtoms'
 import { speakerAtom } from "../atoms/speakerAtom";
-import React, { useEffect, useMemo, useState } from "react";
+import React, {  useMemo, useState } from "react";
 import { getSpeakers } from "../utils/getSpeaker";
 import { toast } from "react-toastify";
 import Highlighter from "react-highlight-words";
@@ -52,16 +52,6 @@ export function Transcript() {
     const [speaker, setSpeaker] = useState<string>(records[selectedSpeaker])
 
     const [query, setQuery] = useState("")
-
-
-    useEffect(
-        () => {
-            setRecords(getSpeakers(segments))
-        }
-        , [segments, setRecords])
-
-
-
 
 
     function updateRecord() {

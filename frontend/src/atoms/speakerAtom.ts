@@ -1,3 +1,6 @@
-import {atom} from 'jotai'
+import { atomWithStorage } from "jotai/utils";
 
-export const speakerAtom = atom<Record<string,string>>({"SPEAKER_00":"SPEAKER_00"})
+export const speakerAtom = atomWithStorage<Record<string, string>>(
+    "records",
+    { "SPEAKER_00": "SPEAKER_00" }
+);

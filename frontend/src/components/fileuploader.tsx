@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Transcript } from './transcript';
-import type { Segment, AudioOut, } from './interface';
+import type { Segment, AudioOut } from './interface';
 import sampleTranscript from '../fixtures/sampleTranscript_2.json'
 import { isFixture } from '../App';
 import { formatTime } from '../utils/formatTime';
@@ -11,6 +11,7 @@ import { PlayerBridge } from './playerBridge';
 import { audioUrlAtom, isPlayingAtom, currentTimeAtom, durationAtom, playbackRateAtom, playerApiAtom, segmentsAtom, diarizeAtom } from '../atoms/playerAtoms';
 import { toast } from 'react-toastify';
 import { Save } from './save';
+import { get, set } from 'idb-keyval';
 import '../css/player.css';
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
@@ -18,7 +19,12 @@ const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
 
 export default function AudioPlayer() {
     const [file, setFile] = useState<File | null>(null);
-    const [transcribe, setTranscribe] = useState<boolean>(false);
+    const [transcribe, setTranscribe] = useState<boolean>(() => {
+        const saved = JSON.parse(localStorage.getItem("response") ?? "{}")
+        return Object.keys(saved).length > 0;
+    });
+
+
     const [selected, setSelected] = useState<string>('option1')
 
     const [audioUrl, setAudioUrl] = useAtom(audioUrlAtom);
@@ -34,6 +40,28 @@ export default function AudioPlayer() {
 
 
 
+
+
+    useEffect(() => {
+        get<File>('savedAudioFile').then((savedFile) => {
+            if (savedFile) {
+                setFile(savedFile)
+                const freshUrl = URL.createObjectURL(savedFile);
+                setAudioUrl(freshUrl);
+            }
+        });
+    }, [setAudioUrl]);
+
+    useEffect(() => {
+        const response = JSON.parse(localStorage.getItem("response") ?? "{}") as AudioOut
+        if (Object.keys(response).length > 0) {
+            setDiarizeAtom(response.diarize)
+            setSegmentsAtom(response.segments)
+        }
+    })
+
+
+
     type Status = 'Upload' | 'Processing'
     const [audioStatus, setAudioStatus] = useState<Status>('Upload')
 
@@ -44,12 +72,20 @@ export default function AudioPlayer() {
 
 
     // Handle local audio file selection
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+
+        if (audioUrl) {
+            URL.revokeObjectURL(audioUrl);
+        }
         if (file) {
+            await set('savedAudioFile', file);
+            const newUrl = URL.createObjectURL(file);
+            setAudioUrl(newUrl);
+            setTranscribe(false);
+            setSegmentsAtom([]);
             setFile(file)
-            const objectUrl = URL.createObjectURL(file);
-            setAudioUrl(objectUrl);
+            localStorage.setItem('fileInfo', JSON.stringify({ "name": file?.name }))
         }
     };
 
@@ -84,6 +120,8 @@ export default function AudioPlayer() {
                     resolve(sampleTranscript)
                 }, 5000)
             }) as AudioOut
+
+            localStorage.setItem("response", JSON.stringify(response))
 
             toast.success("Audio Diarized")
 
@@ -130,16 +168,21 @@ export default function AudioPlayer() {
         <div className='container d-flex flex-column gap-3'>
 
             <div className='row justify-content-center'>
-                <div className='col-12 col-md-10 col-lg-8'>
-                    <h3 className="text-center m-2">Choose a Audio file</h3>
-                    <input className='form-control' type="file" accept="audio/*" onChange={handleFileChange} />
+                <div className="text-center p-2 m-4 border rounded bg-light">
+                    <h2 className="h5 fw-semibold mb-1">{file?.name}</h2>
+                    <p className="text-body-secondary small mb-3">Supports MP3, WAV, or OGG</p>
+
+                    <label htmlFor="audioUpload" className="btn btn-primary btn-sm">
+                        Browse Files
+                    </label>
+                    <input type="file" id="audioUpload" accept="audio/*" className="d-none" onChange={handleFileChange} />
                 </div>
             </div>
 
 
             {/* Waveform player */}
             {audioUrl && (
-                <div className='d-flex flex-column gap-2'>
+                <div className='d-flex flex-column gap-2 '>
                     <ModernAudioPlayer
                         key={audioUrl}
                         playList={playList}
@@ -180,7 +223,7 @@ export default function AudioPlayer() {
             )}
 
             {audioUrl && (
-                <div className='d-flex flex-wrap justify-content-center align-items-center gap-2'>
+                <div className='d-flex flex-wrap justify-content-center align-items-center gap-2 '>
                     <button className='btn btn-primary' onClick={onPlayPause}>
                         {isPlaying ? 'Pause' : 'Play'}
                     </button>
@@ -222,7 +265,7 @@ export default function AudioPlayer() {
                 </div>
             )}
 
-            {transcribe  && (<Transcript ></Transcript>)}
+            {transcribe && (<Transcript ></Transcript>)}
         </div>
     );
 }

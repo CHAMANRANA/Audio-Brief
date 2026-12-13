@@ -1,5 +1,6 @@
 import {atom} from 'jotai'
-import type  {Segment}  from '../components/interface';
+import type  { Segment}  from '../components/interface';
+
 
 export const audioUrlAtom = atom('');
 export const isPlayingAtom = atom(false);
