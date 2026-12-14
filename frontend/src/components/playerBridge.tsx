@@ -27,6 +27,7 @@ export function PlayerBridge() {
     const setCurrentTime = useSetAtom(currentTimeAtom);
     const setDuration = useSetAtom(durationAtom);
     const storedPlaybackRate = useAtomValue(playbackRateAtom);
+    const storedCurrentTime = useAtomValue(currentTimeAtom);
     const setPlayerApi = useSetAtom(playerApiAtom);
 
     useEffect(() => {
@@ -45,6 +46,9 @@ export function PlayerBridge() {
         setPlaybackRate(storedPlaybackRate);
     }, [storedPlaybackRate, setPlaybackRate]);
 
+    useEffect(()=> {
+        setCurrentTime(storedCurrentTime)
+    },[storedCurrentTime,setCurrentTime])
 
     useEffect(() => {
         setPlayerApi((prev) =>

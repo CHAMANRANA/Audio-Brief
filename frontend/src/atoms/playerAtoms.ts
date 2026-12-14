@@ -8,8 +8,8 @@ export const isPlayingAtom = atom(false);
 export const currentTimeAtom = atom(0);
 export const durationAtom = atom(0);
 export const playbackRateAtom = atomWithStorage("playBackRate" ,1,undefined,{ getOnInit: true });
-export const segmentsAtom = atom<Segment[]>([])
-export const diarizeAtom = atom<boolean>(false)
+export const segmentsAtom = atomWithStorage<Segment[]>("segments",[],undefined,{ getOnInit: true })
+export const diarizeAtom = atomWithStorage<boolean>("diarize",false,undefined,{getOnInit:true})
 
 
 export type PlayerApi = {

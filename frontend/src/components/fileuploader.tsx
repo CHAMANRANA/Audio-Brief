@@ -52,14 +52,6 @@ export default function AudioPlayer() {
         });
     }, [setAudioUrl]);
 
-    useEffect(() => {
-        const response = JSON.parse(localStorage.getItem("response") ?? "{}") as AudioOut
-        if (Object.keys(response).length > 0) {
-            setDiarizeAtom(response.diarize)
-            setSegmentsAtom(response.segments)
-        }
-    })
-
 
     const [audioStatus, setAudioStatus] = useAtom(audioStatusAtom)
 
@@ -82,6 +74,7 @@ export default function AudioPlayer() {
             setAudioUrl(newUrl);
             setTranscribe(false);
             setSegmentsAtom([]);
+            
             setFile(file)
         }
     };
