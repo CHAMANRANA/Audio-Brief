@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useSetAtom } from 'jotai';
 import { useAudioPlayer } from 'react-modern-audio-player';
 import { currentTimeAtom, durationAtom, isPlayingAtom, playbackRateAtom, playerApiAtom } from '../atoms/playerAtoms';
+import { useAtomValue } from 'jotai';
 
 /** The player's own seek slider, which carries its built-in arrow shortcuts. */
 const SEEK_SLIDER_ID = 'rm-waveform';
@@ -20,12 +21,12 @@ function isTypingTarget(target: EventTarget | null) {
  * useAudioPlayer() and publish it to jotai for the rest of the app.
  */
 export function PlayerBridge() {
-    const { isPlaying, currentTime, duration, playbackRate, seek, togglePlay, setPlaybackRate } = useAudioPlayer();
+    const { isPlaying, currentTime, duration, seek, togglePlay, setPlaybackRate } = useAudioPlayer();
 
     const setIsPlaying = useSetAtom(isPlayingAtom);
     const setCurrentTime = useSetAtom(currentTimeAtom);
     const setDuration = useSetAtom(durationAtom);
-    const setPlaybackRateAtom = useSetAtom(playbackRateAtom);
+    const storedPlaybackRate = useAtomValue(playbackRateAtom);
     const setPlayerApi = useSetAtom(playerApiAtom);
 
     useEffect(() => {
@@ -41,8 +42,8 @@ export function PlayerBridge() {
     }, [duration, setDuration]);
 
     useEffect(() => {
-        setPlaybackRateAtom(playbackRate);
-    }, [playbackRate, setPlaybackRateAtom]);
+        setPlaybackRate(storedPlaybackRate);
+    }, [storedPlaybackRate, setPlaybackRate]);
 
 
     useEffect(() => {
@@ -55,13 +56,13 @@ export function PlayerBridge() {
         );
     }, [setPlayerApi, seek, togglePlay, setPlaybackRate]);
 
-  
+
     useEffect(() => {
         const mapPlayerKey = (e: KeyboardEvent) => {
             if (isTypingTarget(e.target)) return;
 
             if (e.key === ' ') {
-                
+
                 if (e.target instanceof HTMLElement && e.target.closest('button, a, [role="button"]')) return;
                 if (e.repeat) return;
                 e.preventDefault();

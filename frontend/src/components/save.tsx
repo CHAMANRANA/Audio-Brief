@@ -39,7 +39,23 @@ export function Save() {
 
         const content = subsrt.build(captions, { format: type });
 
-        const blob = new Blob([content], { type: `text/${type};charset=utf-8` });
+        saveTranscript(content, type);
+    }
+
+    function downloadTextFile(e: React.MouseEvent<HTMLAnchorElement>, type: "txt" | "md" = "txt") {
+        e.preventDefault();
+
+        const content = updatedSegments.map(({ speaker, text }) => {
+            if (!speaker) return text;
+            return type === "md" ? `**${speaker}:** ${text}` : `${speaker}: ${text}`;
+        }).join(type === "md" ? "\n\n" : "\n");
+
+        saveTranscript(content, type);
+    }
+
+    function saveTranscript(content: string, type: "txt" | "md" | "vtt" | "srt" | "ass") {
+        const subtype = type === "txt" ? "plain" : type === "md" ? "markdown" : type;
+        const blob = new Blob([content], { type: `text/${subtype};charset=utf-8` });
         const url = URL.createObjectURL(blob);
 
         // Create a temporary anchor and trigger the download directly
@@ -63,6 +79,8 @@ export function Save() {
                 Save as
             </button>
             <ul className="dropdown-menu dropdown-menu">
+                <li><a className="dropdown-item btn" onClick={(e) => downloadTextFile(e, "txt")}>.TXT</a></li>
+                <li><a className="dropdown-item btn" onClick={(e) => downloadTextFile(e, "md")}>.MD</a></li>
                 <li><a className="dropdown-item btn" onClick={(e) => downloadFile(e,"srt")} >.SRT</a></li>
                 <li><a className="dropdown-item btn" onClick={(e) => downloadFile(e,"vtt")}  >.VTT</a></li>
                  <li><a className="dropdown-item btn" onClick={(e) => downloadFile(e,"ass")}  >.ASS</a></li>

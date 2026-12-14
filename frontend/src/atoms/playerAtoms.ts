@@ -1,17 +1,17 @@
 import {atom} from 'jotai'
 import type  { Segment}  from '../components/interface';
+import { atomWithStorage } from 'jotai/utils';
 
 
 export const audioUrlAtom = atom('');
 export const isPlayingAtom = atom(false);
 export const currentTimeAtom = atom(0);
 export const durationAtom = atom(0);
-export const playbackRateAtom = atom(1);
+export const playbackRateAtom = atomWithStorage("playBackRate" ,1,undefined,{ getOnInit: true });
 export const segmentsAtom = atom<Segment[]>([])
 export const diarizeAtom = atom<boolean>(false)
 
-// Stable handle to the audio player controls. The object identity never
-// changes, so consumers can read it once and still call the latest functions.
+
 export type PlayerApi = {
     seek: (time: number) => void;
     togglePlay: () => void;

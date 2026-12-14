@@ -13,32 +13,32 @@ import { toast } from 'react-toastify';
 import { Save } from './save';
 import { get, set } from 'idb-keyval';
 import '../css/player.css';
+import { speakerAtom } from '../atoms/speakerAtom';
+import { getSpeakers } from '../utils/getSpeaker';
+import { audioStatusAtom, optionSelectedAtom, transcribeAtom } from '../atoms/optionAtom';
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
 
 
 export default function AudioPlayer() {
     const [file, setFile] = useState<File | null>(null);
-    const [transcribe, setTranscribe] = useState<boolean>(() => {
-        const saved = JSON.parse(localStorage.getItem("response") ?? "{}")
-        return Object.keys(saved).length > 0;
-    });
+    const [transcribe, setTranscribe] = useAtom(transcribeAtom)
 
 
-    const [selected, setSelected] = useState<string>('option1')
+    const [selected, setSelected] = useAtom(optionSelectedAtom)
 
     const [audioUrl, setAudioUrl] = useAtom(audioUrlAtom);
 
     const isPlaying = useAtomValue(isPlayingAtom);
     const currentTime = useAtomValue(currentTimeAtom);
     const duration = useAtomValue(durationAtom);
-    const playbackRate = useAtomValue(playbackRateAtom);
+    const [playbackRate, setPlaybackRate] = useAtom(playbackRateAtom);
     const playerApi = useAtomValue(playerApiAtom);
 
     const setSegmentsAtom = useSetAtom(segmentsAtom);
     const setDiarizeAtom = useSetAtom(diarizeAtom);
 
-
+    const setRecords = useSetAtom(speakerAtom)
 
 
 
@@ -61,9 +61,7 @@ export default function AudioPlayer() {
     })
 
 
-
-    type Status = 'Upload' | 'Processing'
-    const [audioStatus, setAudioStatus] = useState<Status>('Upload')
+    const [audioStatus, setAudioStatus] = useAtom(audioStatusAtom)
 
     const playList = useMemo(
         () => [{ id: 1, src: audioUrl, name: file?.name ?? 'Audio' }],
@@ -85,7 +83,6 @@ export default function AudioPlayer() {
             setTranscribe(false);
             setSegmentsAtom([]);
             setFile(file)
-            localStorage.setItem('fileInfo', JSON.stringify({ "name": file?.name }))
         }
     };
 
@@ -102,10 +99,6 @@ export default function AudioPlayer() {
         playerApi.seek(ratio * duration);
     };
 
-    function clear() {
-        setTranscribe(false);
-    }
-
 
     async function uploadAudio() {
         if (!audioUrl) {
@@ -113,6 +106,7 @@ export default function AudioPlayer() {
         }
 
         if (isFixture) {
+
             setTranscribe(false);
             setAudioStatus('Processing')
             const response = await new Promise((resolve) => {
@@ -121,7 +115,6 @@ export default function AudioPlayer() {
                 }, 5000)
             }) as AudioOut
 
-            localStorage.setItem("response", JSON.stringify(response))
 
             toast.success("Audio Diarized")
 
@@ -152,6 +145,7 @@ export default function AudioPlayer() {
 
             setDiarizeAtom(response.diarize)
             setSegmentsAtom(response["segments"] as Segment[]);
+            setRecords(getSpeakers(response["segments"]))
             setTranscribe(true)
             setAudioStatus('Upload')
         } catch (error) {
@@ -169,7 +163,7 @@ export default function AudioPlayer() {
 
             <div className='row justify-content-center'>
                 <div className="text-center p-2 m-4 border rounded bg-light">
-                    <h2 className="h5 fw-semibold mb-1">{file?.name}</h2>
+                    <h2 className="h5 fw-semibold mb-1">{file?.name} · {formatTime(duration)}</h2>
                     <p className="text-body-secondary small mb-3">Supports MP3, WAV, or OGG</p>
 
                     <label htmlFor="audioUpload" className="btn btn-primary btn-sm">
@@ -238,7 +232,10 @@ export default function AudioPlayer() {
                                     <button
                                         type="button"
                                         className={`dropdown-item ${playbackRate === speed ? 'active' : ''}`}
-                                        onClick={() => playerApi.setPlaybackRate(speed)}
+                                        onClick={() => {
+                                            setPlaybackRate(speed);
+                                            playerApi.setPlaybackRate(speed);
+                                        }}
                                     >
                                         {speed}x
                                     </button>
@@ -260,7 +257,7 @@ export default function AudioPlayer() {
                         <label className="btn btn-outline-primary" htmlFor="btnradio2">Diarize</label>
                     </div>
 
-                    {transcribe && <button onClick={clear} className='btn btn-danger'>Clear</button>}
+                    {transcribe && <button onClick={() => setTranscribe(false)} className='btn btn-danger'>Clear</button>}
                     {transcribe && <Save></Save>}
                 </div>
             )}
