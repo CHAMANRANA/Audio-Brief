@@ -2,9 +2,12 @@ import axios from "axios";
 import type {
     AnalysisOut,
     AppSettings,
+    DeviceInfo,
     OpenRouterModel,
     RecordingDetail,
     RecordingList,
+    SecretStatus,
+    SecretVerifyResult,
 } from "../types";
 
 export const API_BASE =
@@ -80,4 +83,28 @@ export async function updateSettings(payload: Partial<AppSettings>): Promise<App
 export async function getOpenRouterModels(): Promise<OpenRouterModel[]> {
     const { data } = await api.get<{ models: OpenRouterModel[] }>("/models");
     return data.models;
+}
+
+export async function getSecrets(): Promise<SecretStatus[]> {
+    const { data } = await api.get<{ secrets: SecretStatus[] }>("/secrets");
+    return data.secrets;
+}
+
+export async function setSecret(key: string, value: string): Promise<SecretStatus> {
+    const { data } = await api.put<SecretStatus>(`/secrets/${key}`, { value });
+    return data;
+}
+
+export async function clearSecret(key: string): Promise<void> {
+    await api.delete(`/secrets/${key}`);
+}
+
+export async function verifySecret(key: string): Promise<SecretVerifyResult> {
+    const { data } = await api.post<SecretVerifyResult>(`/secrets/${key}/verify`);
+    return data;
+}
+
+export async function getDevices(): Promise<DeviceInfo[]> {
+    const { data } = await api.get<{ devices: DeviceInfo[] }>("/system/devices");
+    return data.devices;
 }

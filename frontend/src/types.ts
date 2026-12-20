@@ -83,6 +83,10 @@ export interface AppSettings {
     language: string;
     default_mode: "transcribe" | "diarize";
     chunk_chars: number;
+    device: string;
+    whisper_model: string;
+    compute_type: string;
+    batch_size: number;
 }
 
 export interface OpenRouterModel {
@@ -91,4 +95,25 @@ export interface OpenRouterModel {
     context_length: number | null;
     prompt_price: string | null;
     completion_price: string | null;
+}
+
+export interface SecretStatus {
+    key: string;
+    configured: boolean;
+    masked: string | null;
+    updated_at: string | null;
+}
+
+export interface SecretVerifyResult {
+    valid: boolean;
+    detail: string;
+    username: string | null;
+    can_access_diarization?: boolean | null;
+}
+
+export interface DeviceInfo {
+    id: string;
+    name: string;
+    type: "cuda" | "cpu";
+    memory_gb: number | null;
 }
