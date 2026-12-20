@@ -1,4 +1,11 @@
-/backend/
+# backend runtime data and local test artifacts
+/backend/data/
+/backend/.pytest_cache/
+/backend/Test.ogg
+/backend/Test.whisperx.txt
+/backend/whisperx-local-install.txt
+/backend/package.json
+/backend/sample-transcript-2.json
 
 .env
 .env.*
