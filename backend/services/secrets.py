@@ -20,7 +20,7 @@ from models import Secret
 SECRET_KEYS = ("hf_token", "openrouter_api_key")
 
 HF_WHOAMI_URL = "https://huggingface.co/api/whoami-v2"
-HF_DIARIZATION_MODEL = "pyannote/speaker-diarization-3.1"
+HF_DIARIZATION_MODEL = "pyannote/speaker-diarization-community-1"
 HF_MODEL_URL = f"https://huggingface.co/api/models/{HF_DIARIZATION_MODEL}"
 OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key"
 

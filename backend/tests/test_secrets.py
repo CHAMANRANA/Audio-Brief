@@ -81,7 +81,7 @@ def test_verify_hf_token_valid_and_model_access(client, monkeypatch):
     fake = FakeAsyncClient(
         {
             "whoami-v2": FakeResponse(200, {"name": "chaman"}),
-            "api/models/pyannote": FakeResponse(200, {"id": "pyannote/speaker-diarization-3.1"}),
+            "api/models/pyannote": FakeResponse(200, {"id": "pyannote/speaker-diarization-community-1"}),
         }
     )
     monkeypatch.setattr(secrets_service.httpx, "AsyncClient", lambda **kwargs: fake)
@@ -104,7 +104,7 @@ def test_verify_hf_token_without_model_access(client, monkeypatch):
     result = client.post("/api/secrets/hf_token/verify").json()
     assert result["valid"] is True
     assert result["can_access_diarization"] is False
-    assert "pyannote/speaker-diarization-3.1" in result["detail"]
+    assert "pyannote/speaker-diarization-community-1" in result["detail"]
 
 
 def test_verify_hf_token_invalid(client, monkeypatch):

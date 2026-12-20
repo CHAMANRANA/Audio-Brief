@@ -79,6 +79,15 @@ def _config_key(device: str, model_name: str, compute_type: str) -> tuple[str, s
     return (device, model_name, compute_type)
 
 
+def _ct2_device(device: str) -> tuple[str, int]:
+    """CTranslate2 (faster-whisper) rejects "cuda:N"; it wants "cuda" + device_index."""
+    if device.startswith("cuda"):
+        parts = device.split(":", 1)
+        index = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+        return "cuda", index
+    return device, 0
+
+
 def _get_models(device: str, model_name: str, compute_type: str, language: str | None) -> dict[str, Any]:
     with _lock:
         key = _config_key(device, model_name, compute_type)
@@ -89,9 +98,11 @@ def _get_models(device: str, model_name: str, compute_type: str, language: str |
             _prepare_whisperx()
             import whisperx
 
+            ct2_device, device_index = _ct2_device(device)
             _state["model"] = whisperx.load_model(
                 model_name,
-                device,
+                ct2_device,
+                device_index=device_index,
                 compute_type=compute_type,
                 language=language,
             )
