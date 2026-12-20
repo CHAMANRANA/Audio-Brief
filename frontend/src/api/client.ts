@@ -1,0 +1,83 @@
+import axios from "axios";
+import type {
+    AnalysisOut,
+    AppSettings,
+    OpenRouterModel,
+    RecordingDetail,
+    RecordingList,
+} from "../types";
+
+export const API_BASE =
+    (import.meta.env.VITE_API_URL as string | undefined) ?? "http://127.0.0.1:8000/api";
+
+const api = axios.create({ baseURL: API_BASE });
+
+export async function uploadRecording(file: File, diarize: boolean): Promise<RecordingDetail> {
+    const form = new FormData();
+    form.append("file", file);
+    const { data } = await api.post<RecordingDetail>("/recordings", form, {
+        params: { diarize },
+    });
+    return data;
+}
+
+export async function getRecording(id: string): Promise<RecordingDetail> {
+    const { data } = await api.get<RecordingDetail>(`/recordings/${id}`);
+    return data;
+}
+
+export async function listRecordings(params: {
+    search?: string;
+    limit?: number;
+    offset?: number;
+}): Promise<RecordingList> {
+    const { data } = await api.get<RecordingList>("/recordings", { params });
+    return data;
+}
+
+export async function deleteRecording(id: string): Promise<void> {
+    await api.delete(`/recordings/${id}`);
+}
+
+export async function updateSpeakerNames(
+    id: string,
+    speakerNames: Record<string, string>
+): Promise<RecordingDetail> {
+    const { data } = await api.patch<RecordingDetail>(`/recordings/${id}/speakers`, {
+        speaker_names: speakerNames,
+    });
+    return data;
+}
+
+export function audioUrl(id: string, download = false): string {
+    return `${API_BASE}/recordings/${id}/audio${download ? "?download=true" : ""}`;
+}
+
+export function exportUrl(id: string, format: "txt" | "md" | "srt" | "vtt" | "ass"): string {
+    return `${API_BASE}/recordings/${id}/export?format=${format}`;
+}
+
+export async function getAnalysis(id: string): Promise<AnalysisOut> {
+    const { data } = await api.get<AnalysisOut>(`/recordings/${id}/analysis`);
+    return data;
+}
+
+export async function generateAnalysis(id: string): Promise<AnalysisOut> {
+    const { data } = await api.post<AnalysisOut>(`/recordings/${id}/analysis`);
+    return data;
+}
+
+export async function getSettings(): Promise<AppSettings> {
+    const { data } = await api.get<AppSettings>("/settings");
+    return data;
+}
+
+export async function updateSettings(payload: Partial<AppSettings>): Promise<AppSettings> {
+    const { data } = await api.put<AppSettings>("/settings", payload);
+    return data;
+}
+
+export async function getOpenRouterModels(): Promise<OpenRouterModel[]> {
+    const { data } = await api.get<{ models: OpenRouterModel[] }>("/models");
+    return data.models;
+}

@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import axios from 'axios';
+import { Link, useNavigate } from 'react-router';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Transcript } from './transcript';
 import type { Segment, AudioOut } from './interface';
@@ -16,6 +16,9 @@ import '../css/player.css';
 import { speakerAtom } from '../atoms/speakerAtom';
 import { getSpeakers } from '../utils/getSpeaker';
 import { audioStatusAtom, optionSelectedAtom, transcribeAtom } from '../atoms/optionAtom';
+import { getRecording, uploadRecording } from '../api/client';
+import { RecordingsTable } from './recordingsTable';
+import { useRecordings } from '../hooks/useRecordings';
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
 
@@ -54,6 +57,13 @@ export default function AudioPlayer() {
 
 
     const [audioStatus, setAudioStatus] = useAtom(audioStatusAtom)
+    const [jobStage, setJobStage] = useState<string | null>(null);
+    const navigate = useNavigate();
+    const recent = useRecordings({ limit: 5 });
+
+    useEffect(() => {
+        setAudioStatus('Upload');
+    }, [setAudioStatus]);
 
     const playList = useMemo(
         () => [{ id: 1, src: audioUrl, name: file?.name ?? 'Audio' }],
@@ -71,10 +81,11 @@ export default function AudioPlayer() {
         if (file) {
             await set('savedAudioFile', file);
             const newUrl = URL.createObjectURL(file);
+            
             setAudioUrl(newUrl);
             setTranscribe(false);
+            setAudioStatus('Upload')
             setSegmentsAtom([]);
-            
             setFile(file)
         }
     };
@@ -111,8 +122,9 @@ export default function AudioPlayer() {
 
             toast.success("Audio Diarized")
 
-            setDiarizeAtom(response.diarize)
             setSegmentsAtom(response["segments"] as Segment[]);
+            setDiarizeAtom(response.diarize)
+            setRecords(getSpeakers(response["segments"]))
             setTranscribe(true)
             setAudioStatus('Upload')
             return
@@ -122,34 +134,53 @@ export default function AudioPlayer() {
             return
         }
 
+        setTranscribe(false);
+        setAudioStatus('Processing');
+        setJobStage('queued');
         try {
-            const form = new FormData();
-            setTranscribe(false);
-            form.append('file', file)
-            setAudioStatus('Processing')
-            let response;
-            if (selected === 'option1') {
-                response = (await axios.post("http://127.0.0.1:8000/transcribe?diarize=False", form)).data as AudioOut
+            const created = await uploadRecording(file, selected === 'option2');
+            recent.refresh();
+            let current = created;
+            while (current.status === 'queued' || current.status === 'processing') {
+                setJobStage(current.stage);
+                await new Promise((resolve) => setTimeout(resolve, 1500));
+                current = await getRecording(created.id);
+            }
+
+            if (current.status === 'completed') {
+                toast.success(current.diarize ? "Audio Diarized" : "Audio Transcribed");
+                if (current.transcript) {
+                    setDiarizeAtom(current.transcript.diarize);
+                    setSegmentsAtom(current.transcript.segments);
+                    setRecords({
+                        ...getSpeakers(current.transcript.segments),
+                        ...(current.speaker_names ?? {}),
+                    });
+                }
+                setAudioStatus('Upload');
+                setJobStage(null);
+                recent.refresh();
+                navigate(`/result/${created.id}`);
             } else {
-                response = (await axios.post("http://127.0.0.1:8000/transcribe?diarize=True", form)).data as AudioOut
+                toast.error(current.error_message || "Processing failed");
+                setAudioStatus('Upload');
+                setJobStage(null);
+                recent.refresh();
             }
-
-            toast.success("Audio Diarized")
-
-            setDiarizeAtom(response.diarize)
-            setSegmentsAtom(response["segments"] as Segment[]);
-            setRecords(getSpeakers(response["segments"]))
-            setTranscribe(true)
-            setAudioStatus('Upload')
         } catch (error) {
-            if (axios.isAxiosError(error)) {
-                console.error("Request failed:", error.response?.status, error.message);
-                toast.error(`Request failed: ${error.response?.status} - ${error.message}`)
-                setAudioStatus('Upload')
-            }
+            toast.error(error instanceof Error ? error.message : "Upload failed");
+            setAudioStatus('Upload');
+            setJobStage(null);
         }
 
     }
+
+    const stageText =
+        jobStage === 'queued' ? 'Queued…'
+            : jobStage === 'transcribing' ? 'Transcribing…'
+                : jobStage === 'aligning' ? 'Aligning…'
+                    : jobStage === 'diarizing' ? 'Diarizing…'
+                        : 'Processing…';
 
     return (
         <div className='container d-flex flex-column gap-3'>
@@ -238,7 +269,7 @@ export default function AudioPlayer() {
                     </div>
 
                     <button className={audioStatus === "Upload" ? "btn btn-success" : "btn btn-success disabled"} onClick={uploadAudio}>
-                        {audioStatus === "Upload" ? 'Process' : "Processing"}
+                        {audioStatus === "Upload" ? 'Process' : stageText}
                     </button>
 
                     <div className="btn-group" role="group" aria-label="Basic radio toggle button group">
@@ -256,6 +287,17 @@ export default function AudioPlayer() {
             )}
 
             {transcribe && (<Transcript ></Transcript>)}
+
+            {!isFixture && (
+                <div className="mt-4">
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                        <h2 className="h5 mb-0">Recent</h2>
+                        <Link to="/history" className="btn btn-sm btn-outline-secondary">View all</Link>
+                    </div>
+                    {recent.error && <div className="alert alert-danger py-2">{recent.error}</div>}
+                    <RecordingsTable items={recent.items} />
+                </div>
+            )}
         </div>
     );
 }

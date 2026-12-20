@@ -2,6 +2,8 @@ import { Navbar } from './components/navbar'
 import { Routes, Route, Navigate } from 'react-router'
 import { Dashboard } from './pages/Dashboard'
 import { Configure } from './pages/Configure'
+import { History } from './pages/History'
+import { Result } from './pages/Result'
 
 
 
@@ -22,6 +24,8 @@ function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path='/dashboard' element={<Dashboard></Dashboard>}></Route>
+        <Route path='/history' element={<History></History>}></Route>
+        <Route path='/result/:id' element={<Result></Result>}></Route>
         <Route path='/configure' element={<Configure></Configure>}></Route>
       </Routes>
     </>

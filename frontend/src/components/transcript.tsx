@@ -8,6 +8,7 @@ import React, {  useMemo, useState } from "react";
 import { getSpeakers } from "../utils/getSpeaker";
 import { toast } from "react-toastify";
 import Highlighter from "react-highlight-words";
+import { confirmToast } from "../utils/confirmToast";
 
 
 
@@ -26,7 +27,11 @@ function ShowSegment({ text, query }: { text: string; query: string }) {
     );
 }
 
-export function Transcript() {
+export function Transcript({
+    onSpeakerNamesChange,
+}: {
+    onSpeakerNamesChange?: (names: Record<string, string>) => void | Promise<void>;
+} = {}) {
 
     const segments = useAtomValue(segmentsAtom)
     const diarize = useAtomValue(diarizeAtom)
@@ -62,17 +67,37 @@ export function Transcript() {
             return
         }
 
-        if (records[selectedSpeaker].toLocaleLowerCase() === speaker.toLocaleLowerCase()) {
+        if ((records[selectedSpeaker] ?? "").toLocaleLowerCase() === speaker.toLocaleLowerCase()) {
             toast.error(`${selectedSpeaker} is already name of speaker`)
             return
         }
-        setRecords({ ...records, [selectedSpeaker]: speaker.trim() });
-        toast.success(`Updated ${selectedSpeaker} : ${speaker} `);
+
+        const nextName = speaker.trim();
+        confirmToast(
+            `Rename ${selectedSpeaker} to "${nextName}"?`,
+            () => {
+                const next = { ...records, [selectedSpeaker]: nextName };
+                setRecords(next);
+                toast.success(`Updated ${selectedSpeaker} : ${nextName} `);
+                onSpeakerNamesChange?.(next);
+            },
+            "Update",
+            "primary"
+        );
     }
 
     function resetRecord() {
-        setRecords(getSpeakers(segments));
-        setSpeaker(selectedSpeaker)
+        confirmToast(
+            "Reset all speaker names to their defaults?",
+            () => {
+                const next = getSpeakers(segments);
+                setRecords(next);
+                setSpeaker(selectedSpeaker);
+                toast.success("Speaker names reset");
+                onSpeakerNamesChange?.(next);
+            },
+            "Reset"
+        );
     }
 
     function handleSearchChange(e: React.ChangeEvent<HTMLInputElement>) {
