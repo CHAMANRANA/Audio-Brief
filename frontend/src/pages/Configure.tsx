@@ -5,6 +5,7 @@ import type { AppSettings, DeviceInfo } from "../types";
 import { LANGUAGES, languageLabel } from "../utils/languages";
 import { ModelSelect } from "../components/modelSelect";
 import { ApiTokens } from "../components/apiTokens";
+import { getThemePreference, setThemePreference, type ThemePreference } from "../utils/theme";
 
 const ONE_HOUR_CHARS = 54000;
 const WHISPER_MODELS = [
@@ -26,6 +27,12 @@ export function Configure() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [theme, setTheme] = useState<ThemePreference>(() => getThemePreference());
+
+    function handleThemeChange(value: ThemePreference) {
+        setTheme(value);
+        setThemePreference(value);
+    }
 
     useEffect(() => {
         getSettings()
@@ -98,6 +105,26 @@ export function Configure() {
                     Tokens are stored encrypted on the backend and never shown in full.
                 </p>
                 <ApiTokens />
+            </section>
+
+            <section className="mb-4">
+                <h2 className="h5 fw-semibold">Appearance</h2>
+                <label htmlFor="themeMode" className="form-label fw-semibold">
+                    Theme mode
+                </label>
+                <select
+                    id="themeMode"
+                    className="form-select"
+                    value={theme}
+                    onChange={(e) => handleThemeChange(e.target.value as ThemePreference)}
+                >
+                    <option value="system">System (auto)</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                </select>
+                <div className="form-text">
+                    Light or dark theme for this browser. System follows your operating system setting.
+                </div>
             </section>
 
             <form className="d-flex flex-column gap-3" onSubmit={handleSubmit}>

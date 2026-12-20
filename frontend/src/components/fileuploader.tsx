@@ -186,7 +186,7 @@ export default function AudioPlayer() {
         <div className='container d-flex flex-column gap-3'>
 
             <div className='row justify-content-center'>
-                <div className="text-center p-2 m-4 border rounded bg-light">
+                <div className="text-center p-2 m-4 border rounded bg-body-tertiary">
                     <h2 className="h5 fw-semibold mb-1">{file?.name} · {formatTime(duration)}</h2>
                     <p className="text-body-secondary small mb-3">Supports MP3, WAV, or OGG</p>
 

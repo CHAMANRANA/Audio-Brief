@@ -129,7 +129,7 @@ export function AnalysisPanel({ recordingId, speakerNames, onSeek }: Props) {
                 </div>
 
                 {status === "none" && (
-                    <div className="border rounded p-3 bg-light">
+                    <div className="border rounded p-3 bg-body-tertiary">
                         <p className="mb-2">
                             Generate a summary, key points, decisions, action items and speaker-wise analysis
                             from this transcript.
@@ -188,7 +188,7 @@ export function AnalysisPanel({ recordingId, speakerNames, onSeek }: Props) {
                                 <h4 className="h6 fw-semibold">Topics</h4>
                                 <div className="d-flex flex-wrap gap-2">
                                     {result.topics.map((topic, idx) => (
-                                        <span key={idx} className="badge text-bg-light border">{topic}</span>
+                                        <span key={idx} className="badge bg-body-secondary text-body border">{topic}</span>
                                     ))}
                                 </div>
                             </div>

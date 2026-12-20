@@ -8,7 +8,7 @@ export function Navbar() {
 
     return (
         <>
-            <nav className="navbar navbar-expand-lg bg-light sticky-top">
+            <nav className="navbar navbar-expand-lg bg-body-tertiary sticky-top">
                 <div className="container-fluid">
                     <NavLink className="navbar-brand" to="/dashboard">
                         <img src="favicon.svg" alt="Logo" width="30" height="24" />

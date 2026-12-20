@@ -134,11 +134,11 @@ function ResultView({ id }: { id: string }) {
                             {statusLabel(recording)}
                         </span>
                         {recording.language && (
-                            <span className="badge text-bg-light border">
+                            <span className="badge bg-body-secondary text-body border">
                                 {languageName(recording.language)}
                             </span>
                         )}
-                        <span className="badge text-bg-light border">
+                        <span className="badge bg-body-secondary text-body border">
                             {recording.diarize ? "Diarized" : "Transcribed"}
                         </span>
                     </>

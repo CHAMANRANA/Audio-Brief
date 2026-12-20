@@ -139,7 +139,7 @@ export function Transcript({
         return (
             <div className="row justify-content-center">
                 <div className="col-12 col-md-10 col-lg-8">
-                    <div className="bg-light border p-2">
+                    <div className="bg-body-tertiary border p-2">
                         <p>{formatTime(mergedSegments[0].start)}-{formatTime(mergedSegments[mergedSegments.length - 1].end)} · {(mergedSegments[mergedSegments.length - 1].end - mergedSegments[0].start).toFixed(1)}s</p>
                         <p>{text}</p>
                     </div>
@@ -153,7 +153,7 @@ export function Transcript({
             <div className="d-flex flex-wrap justify-content-center align-items-center gap-2">
 
                 <div className="dropdown">
-                    <button className="btn btn-outline-dark dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <button className="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         {selectedSpeaker}
                     </button>
                     <ul className="dropdown-menu">
