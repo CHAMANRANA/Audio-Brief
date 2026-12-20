@@ -187,7 +187,14 @@ export default function AudioPlayer() {
 
             <div className='row justify-content-center'>
                 <div className="text-center p-2 m-4 border rounded bg-body-tertiary">
-                    <h2 className="h5 fw-semibold mb-1">{file?.name} · {formatTime(duration)}</h2>
+                    {file ? (
+                        <h2 className="h5 fw-semibold mb-1">
+                            {file.name}
+                            {duration > 0 ? ` · ${formatTime(duration)}` : ""}
+                        </h2>
+                    ) : (
+                        <h2 className="h5 fw-semibold mb-1">No file selected</h2>
+                    )}
                     <p className="text-body-secondary small mb-3">Supports MP3, WAV, or OGG</p>
 
                     <label htmlFor="audioUpload" className="btn btn-primary btn-sm">
