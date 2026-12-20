@@ -4,12 +4,18 @@
 import "bootstrap-auto-dark-mode/src/bootstrap-auto-dark-mode.js";
 
 export type ThemePreference = "system" | "light" | "dark";
+export type AppliedTheme = "light" | "dark";
 
 const STORAGE_KEY = "audiobrief-theme";
 const media = window.matchMedia("(prefers-color-scheme: dark)");
+const listeners = new Set<() => void>();
 
-function systemTheme(): "light" | "dark" {
+function systemTheme(): AppliedTheme {
     return media.matches ? "dark" : "light";
+}
+
+function notify() {
+    listeners.forEach((listener) => listener());
 }
 
 export function getThemePreference(): ThemePreference {
@@ -17,11 +23,23 @@ export function getThemePreference(): ThemePreference {
     return saved === "light" || saved === "dark" ? saved : "system";
 }
 
+export function getAppliedTheme(): AppliedTheme {
+    return document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
+}
+
+export function subscribeTheme(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+}
+
 function applyTheme(preference: ThemePreference) {
     document.documentElement.setAttribute(
         "data-bs-theme",
         preference === "system" ? systemTheme() : preference,
     );
+    notify();
 }
 
 export function setThemePreference(preference: ThemePreference) {
@@ -43,6 +61,7 @@ new MutationObserver(() => {
     ) {
         document.documentElement.setAttribute("data-bs-theme", preference);
     }
+    notify();
 }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
 
 media.addEventListener("change", () => {

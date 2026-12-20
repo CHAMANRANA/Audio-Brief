@@ -15,7 +15,7 @@ const SECRETS: SecretMeta[] = [
     {
         key: "hf_token",
         title: "Hugging Face token",
-        help: "Required for diarization (speaker separation). Create a token at huggingface.co/settings/tokens and accept the pyannote/speaker-diarization-3.1 model license.",
+        help: "Required for diarization (speaker separation). Create a token at huggingface.co/settings/tokens and accept the pyannote/speaker-diarization-community-1 model license.",
         placeholder: "hf_...",
     },
     {

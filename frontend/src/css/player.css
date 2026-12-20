@@ -9,3 +9,33 @@
     padding-left: 0 !important;
     padding-right: 0 !important;
 }
+
+/* Theme-aware react-modern-audio-player colors, driven by the Bootstrap
+   theme on <html data-bs-theme> (the player's own dark mode only follows the
+   OS prefers-color-scheme setting). */
+html[data-bs-theme="light"] .rmap-player-provider {
+    --rm-audio-player-interface-container: transparent;
+    --rm-audio-player-waveform-background: #2111d1;
+    --rm-audio-player-waveform-bar: #1b1a1f;
+}
+
+html[data-bs-theme="dark"] .rmap-player-provider {
+    --rm-audio-player-interface-container: transparent;
+    --rm-audio-player-text-color: #f1f3f5;
+    --rm-audio-player-track-current-time: #93c5fd;
+    --rm-audio-player-track-duration: #adb5bd;
+    --rm-audio-player-progress-bar: #93c5fd;
+    --rm-audio-player-progress-bar-background: #495057;
+    --rm-audio-player-waveform-cursor: #f8f9fa;
+    --rm-audio-player-waveform-background: #3f4db3;
+    --rm-audio-player-waveform-bar: #a5b4fc;
+    --rm-audio-player-tooltip-background: #343a40;
+    --rm-audio-player-volume-background: #495057;
+    --rm-audio-player-volume-track: #495057;
+    --rm-audio-player-volume-fill: #93c5fd;
+    --rm-audio-player-volume-thumb: #dee2e6;
+    --rm-audio-player-volume-panel-background: #343a40;
+    --rm-audio-player-volume-panel-border: #495057;
+    --rm-audio-player-sortable-list: #343a40;
+    --rm-audio-player-selected-list-item-background: #495057;
+}

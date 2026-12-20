@@ -10,6 +10,7 @@ import {
     playerApiAtom,
 } from "../atoms/playerAtoms";
 import { formatTime } from "../utils/formatTime";
+import { useColorScheme } from "../hooks/useColorScheme";
 import "../css/player.css";
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
@@ -21,6 +22,7 @@ export function RecordingPlayer({ src, name }: { src: string; name: string }) {
     const playbackRate = useAtomValue(playbackRateAtom);
     const setPlaybackRate = useSetAtom(playbackRateAtom);
     const playerApi = useAtomValue(playerApiAtom);
+    const colorScheme = useColorScheme();
 
     const playList = useMemo(() => [{ id: 1, src, name }], [src, name]);
     const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
@@ -37,15 +39,13 @@ export function RecordingPlayer({ src, name }: { src: string; name: string }) {
             <ModernAudioPlayer
                 key={src}
                 playList={playList}
+                colorScheme={colorScheme}
                 audioInitialState={{ curPlayId: 1, repeatType: "NONE" }}
                 activeUI={{ all: false, progress: "waveform" }}
                 rootContainerProps={{
                     className: "audio-player-full-width",
                     style: {
                         margin: "20px 0 0",
-                        "--rm-audio-player-interface-container": "transparent",
-                        "--rm-audio-player-waveform-background": "#2111d1",
-                        "--rm-audio-player-waveform-bar": "#1b1a1f",
                     } as React.CSSProperties,
                 }}
             >
