@@ -1,0 +1,11 @@
+/* Higher specificity than Bootstrap's .border / .bg-body-tertiary utilities,
+   which also use !important and are loaded after this file. */
+div.drop-zone {
+    border: var(--bs-border-width) dashed var(--bs-border-color) !important;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+div.drop-zone.drop-zone-active {
+    border-color: var(--bs-primary) !important;
+    background-color: var(--bs-primary-bg-subtle) !important;
+}

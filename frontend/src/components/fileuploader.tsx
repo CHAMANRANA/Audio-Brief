@@ -19,12 +19,22 @@ import { audioStatusAtom, optionSelectedAtom, transcribeAtom } from '../atoms/op
 import { getRecording, uploadRecording } from '../api/client';
 import { RecordingsTable } from './recordingsTable';
 import { useRecordings } from '../hooks/useRecordings';
+import { useColorScheme } from '../hooks/useColorScheme';
+import '../css/uploader.css';
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
+const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.webm', '.mp4', '.aac', '.opus'];
+
+function isAudioFile(file: File) {
+    const name = file.name.toLowerCase();
+    return file.type.startsWith('audio/') || AUDIO_EXTENSIONS.some((ext) => name.endsWith(ext));
+}
 
 
 export default function AudioPlayer() {
     const [file, setFile] = useState<File | null>(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const colorScheme = useColorScheme();
     const [transcribe, setTranscribe] = useAtom(transcribeAtom)
 
 
@@ -71,24 +81,64 @@ export default function AudioPlayer() {
     );
 
 
-    // Handle local audio file selection
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-
+    // Select a local audio file (from the file picker or drag and drop)
+    const selectFile = async (file: File) => {
         if (audioUrl) {
             URL.revokeObjectURL(audioUrl);
         }
-        if (file) {
-            await set('savedAudioFile', file);
-            const newUrl = URL.createObjectURL(file);
-            
-            setAudioUrl(newUrl);
-            setTranscribe(false);
-            setAudioStatus('Upload')
-            setSegmentsAtom([]);
-            setFile(file)
+        await set('savedAudioFile', file);
+        const newUrl = URL.createObjectURL(file);
+
+        setAudioUrl(newUrl);
+        setTranscribe(false);
+        setAudioStatus('Upload');
+        setSegmentsAtom([]);
+        setFile(file);
+    };
+
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const selectedFile = e.target.files?.[0];
+        if (selectedFile) {
+            await selectFile(selectedFile);
         }
     };
+
+    const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        setIsDragging(true);
+    };
+
+    const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        setIsDragging(false);
+    };
+
+    const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const dropped = e.dataTransfer.files?.[0];
+        if (!dropped) return;
+        if (!isAudioFile(dropped)) {
+            toast.error('Please drop an audio file (MP3, WAV, OGG, ...)');
+            return;
+        }
+        await selectFile(dropped);
+    };
+
+    // Stop the browser from opening a file dropped outside the drop zone
+    useEffect(() => {
+        const preventFileDrop = (e: DragEvent) => {
+            if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+        };
+        window.addEventListener('dragover', preventFileDrop);
+        window.addEventListener('drop', preventFileDrop);
+        return () => {
+            window.removeEventListener('dragover', preventFileDrop);
+            window.removeEventListener('drop', preventFileDrop);
+        };
+    }, []);
 
     const onPlayPause = () => {
         playerApi.togglePlay();
@@ -186,7 +236,13 @@ export default function AudioPlayer() {
         <div className='container d-flex flex-column gap-3'>
 
             <div className='row justify-content-center'>
-                <div className="text-center p-2 m-4 border rounded bg-body-tertiary">
+                <div
+                    className={`text-center p-2 m-4 border rounded bg-body-tertiary drop-zone${isDragging ? ' drop-zone-active' : ''}`}
+                    onDragOver={handleDragOver}
+                    onDragEnter={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                >
                     {file ? (
                         <h2 className="h5 fw-semibold mb-1">
                             {file.name}
@@ -195,7 +251,11 @@ export default function AudioPlayer() {
                     ) : (
                         <h2 className="h5 fw-semibold mb-1">No file selected</h2>
                     )}
-                    <p className="text-body-secondary small mb-3">Supports MP3, WAV, or OGG</p>
+                    <p className="text-body-secondary small mb-3">
+                        {isDragging
+                            ? 'Drop the audio file here'
+                            : 'Supports MP3, WAV, or OGG — or drag and drop a file here'}
+                    </p>
 
                     <label htmlFor="audioUpload" className="btn btn-primary btn-sm">
                         Browse Files
@@ -211,15 +271,13 @@ export default function AudioPlayer() {
                     <ModernAudioPlayer
                         key={audioUrl}
                         playList={playList}
+                        colorScheme={colorScheme}
                         audioInitialState={{ curPlayId: 1, repeatType: 'NONE' }}
                         activeUI={{ all: false, progress: 'waveform' }}
                         rootContainerProps={{
                             className: 'audio-player-full-width',
                             style: {
                                 margin: '20px 0 0',
-                                '--rm-audio-player-interface-container': 'transparent',
-                                '--rm-audio-player-waveform-background': '#2111d1',
-                                '--rm-audio-player-waveform-bar': '#1b1a1f',
                             } as React.CSSProperties,
                         }}
                     >
