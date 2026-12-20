@@ -3,5 +3,6 @@
 # python-multipart and python-dotenv are already present in that env.
 tortoise-orm>=1.0
 aiosqlite>=0.20
+cryptography>=41
 pytest>=8
 pytest-asyncio>=0.23
