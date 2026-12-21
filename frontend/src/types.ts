@@ -125,6 +125,12 @@ export interface CustomSubtitleOut {
     filename: string;
 }
 
+export interface CustomSubtitleApplyOut {
+    video_url: string;
+    file_size: number;
+    created_at: string;
+}
+
 export interface SpeakerSuggestion {
     speaker: string;
     name: string | null;

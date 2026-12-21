@@ -25,6 +25,8 @@ interface VideoPlayerProps {
     mimeType?: string;
     segments?: Segment[];
     speakerNames?: Record<string, string> | null;
+    /** Hide the transcript caption overlay (e.g. when subtitles are burned into the video). */
+    hideCaptions?: boolean;
 }
 
 interface Cue {
@@ -47,7 +49,14 @@ function buildCues(segments: Segment[] | undefined, speakerNames: Record<string,
     });
 }
 
-export function VideoPlayer({ src, title, mimeType = "video/mp4", segments, speakerNames }: VideoPlayerProps) {
+export function VideoPlayer({
+    src,
+    title,
+    mimeType = "video/mp4",
+    segments,
+    speakerNames,
+    hideCaptions = false,
+}: VideoPlayerProps) {
     const player = useRef<MediaPlayerInstance>(null);
     const colorScheme = useColorScheme();
     const currentTime = useAtomValue(currentTimeAtom);
@@ -109,7 +118,7 @@ export function VideoPlayer({ src, title, mimeType = "video/mp4", segments, spea
                 <DefaultVideoLayout icons={defaultLayoutIcons} noModal />
             </MediaPlayer>
 
-            {activeCue && (
+            {activeCue && !hideCaptions && (
                 <div className="video-player-captions" aria-live="polite">
                     <span>{activeCue.text}</span>
                 </div>

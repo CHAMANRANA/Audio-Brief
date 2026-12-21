@@ -2,6 +2,7 @@ import axios from "axios";
 import type {
     AnalysisOut,
     AppSettings,
+    CustomSubtitleApplyOut,
     CustomSubtitleOut,
     DeviceInfo,
     IdentifySpeakersOut,
@@ -170,6 +171,17 @@ export async function generateCustomSubtitles(
     const { data } = await api.post<CustomSubtitleOut>(`/recordings/${id}/custom-subtitles`, {
         instructions,
     });
+    return data;
+}
+
+export function customVideoUrl(id: string, download = false): string {
+    return `${API_BASE}/recordings/${id}/custom-video${download ? "?download=true" : ""}`;
+}
+
+export async function applyCustomSubtitles(id: string): Promise<CustomSubtitleApplyOut> {
+    const { data } = await api.post<CustomSubtitleApplyOut>(
+        `/recordings/${id}/custom-subtitles/apply`
+    );
     return data;
 }
 

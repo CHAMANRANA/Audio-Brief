@@ -46,6 +46,7 @@ function ResultView({ id }: { id: string }) {
     const [error, setError] = useState<string | null>(null);
     const [tab, setTab] = useState<"transcript" | "analysis">("transcript");
     const [subtitledSrc, setSubtitledSrc] = useState<string | null>(null);
+    const [customVideoSrc, setCustomVideoSrc] = useState<string | null>(null);
     const [canvasSrc, setCanvasSrc] = useState<string | null>(null);
     const [viewAsVideo, setViewAsVideo] = useState(false);
     const [canvasBusy, setCanvasBusy] = useState(false);
@@ -218,15 +219,16 @@ function ResultView({ id }: { id: string }) {
                 <>
                     {recording.media_kind === "video" ? (
                         <VideoPlayer
-                            src={subtitledSrc ?? audioUrl(recording.id)}
+                            src={customVideoSrc ?? subtitledSrc ?? audioUrl(recording.id)}
                             title={recording.original_filename}
                             segments={recording.transcript?.segments}
                             speakerNames={recording.speaker_names}
                             mimeType={
-                                subtitledSrc
+                                customVideoSrc || subtitledSrc
                                     ? "video/mp4"
                                     : VIDEO_MIME_TYPES[recording.file_type] ?? "video/mp4"
                             }
+                            hideCaptions={Boolean(customVideoSrc)}
                         />
                     ) : viewAsVideo && canvasSrc ? (
                         <VideoPlayer
@@ -275,7 +277,10 @@ function ResultView({ id }: { id: string }) {
                                 {recording.media_kind === "video" ? (
                                     <SubtitleExport
                                         recordingId={recording.id}
-                                        onGenerated={setSubtitledSrc}
+                                        onGenerated={(url) => {
+                                            setSubtitledSrc(url);
+                                            setCustomVideoSrc(null);
+                                        }}
                                     />
                                 ) : (
                                     <button
@@ -291,7 +296,11 @@ function ResultView({ id }: { id: string }) {
                                                 : "View as video"}
                                     </button>
                                 )}
-                                <CustomSubtitle recordingId={recording.id} />
+                                <CustomSubtitle
+                                    recordingId={recording.id}
+                                    mediaKind={recording.media_kind}
+                                    onApplied={setCustomVideoSrc}
+                                />
                                 <a
                                     className="btn btn-outline-secondary"
                                     href={audioUrl(recording.id, true)}
