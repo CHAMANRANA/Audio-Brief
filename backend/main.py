@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from config import settings
 from db import close_db, init_db
 from routers import (
+    ai_tools,
     analysis,
     models as models_router,
     recordings,
@@ -42,6 +43,7 @@ app.add_middleware(
 
 app.include_router(recordings.router, prefix="/api")
 app.include_router(analysis.router, prefix="/api")
+app.include_router(ai_tools.router, prefix="/api")
 app.include_router(settings_router.router, prefix="/api")
 app.include_router(models_router.router, prefix="/api")
 app.include_router(secrets_router.router, prefix="/api")

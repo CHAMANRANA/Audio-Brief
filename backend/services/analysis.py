@@ -96,7 +96,7 @@ def _extract_json(content: str) -> dict[str, Any]:
     return json.loads(text[start : end + 1])
 
 
-async def _chat(messages: list[dict[str, str]], model: str) -> str:
+async def _chat(messages: list[dict[str, str]], model: str, json_mode: bool = True) -> str:
     api_key = await get_secret("openrouter_api_key")
     if not api_key:
         raise RuntimeError(
@@ -106,12 +106,13 @@ async def _chat(messages: list[dict[str, str]], model: str) -> str:
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
-    body = {
+    body: dict[str, Any] = {
         "model": model,
         "messages": messages,
         "temperature": 0.2,
-        "response_format": {"type": "json_object"},
     }
+    if json_mode:
+        body["response_format"] = {"type": "json_object"}
     async with httpx.AsyncClient(timeout=180) as client:
         response = await client.post(settings.openrouter_url, headers=headers, json=body)
         if response.status_code >= 400:

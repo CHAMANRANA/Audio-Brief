@@ -1,8 +1,9 @@
+import re
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Word(BaseModel):
@@ -166,3 +167,102 @@ class DeviceInfo(BaseModel):
 
 class DeviceList(BaseModel):
     devices: list[DeviceInfo]
+
+
+class CustomSubtitleRequest(BaseModel):
+    instructions: str = Field(min_length=1, max_length=4000)
+
+
+ASS_COLOUR_RE = re.compile(r"^&H[0-9A-F]{6}([0-9A-F]{2})?$")
+ASS_OVERRIDE_RE = re.compile(r"^(\{[^{}]*\})*$")
+
+
+class AssStyle(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    fontname: str = Field(default="Arial", min_length=1, max_length=60)
+    fontsize: int = Field(default=28, ge=8, le=200)
+    primary_colour: str = Field(default="&H00FFFFFF")
+    secondary_colour: str = Field(default="&H00FFFFFF")
+    outline_colour: str = Field(default="&H00000000")
+    back_colour: str = Field(default="&H80000000")
+    bold: bool = False
+    italic: bool = False
+    underline: bool = False
+    strikeout: bool = False
+    scale_x: int = Field(default=100, ge=10, le=400)
+    scale_y: int = Field(default=100, ge=10, le=400)
+    spacing: float = Field(default=0, ge=-20, le=50)
+    angle: float = Field(default=0, ge=-360, le=360)
+    border_style: int = Field(default=1, ge=1, le=3)
+    outline: float = Field(default=2, ge=0, le=20)
+    shadow: float = Field(default=1, ge=0, le=20)
+    alignment: int = Field(default=2, ge=1, le=9)
+    margin_l: int = Field(default=30, ge=0, le=1000)
+    margin_r: int = Field(default=30, ge=0, le=1000)
+    margin_v: int = Field(default=30, ge=0, le=1000)
+    encoding: int = Field(default=0, ge=0, le=255)
+    prefix: str = Field(default="", max_length=200)
+
+    @field_validator("name", "fontname")
+    @classmethod
+    def _no_commas_or_newlines(cls, value: str) -> str:
+        value = value.strip()
+        if "," in value or "\n" in value or "\r" in value:
+            raise ValueError("must not contain commas or newlines")
+        if not value:
+            raise ValueError("must not be empty")
+        return value
+
+    @field_validator("primary_colour", "secondary_colour", "outline_colour", "back_colour")
+    @classmethod
+    def _normalize_colour(cls, value: str) -> str:
+        value = value.strip().upper()
+        if not ASS_COLOUR_RE.match(value):
+            raise ValueError("must be an ASS colour like &H00RRGGBB or &HAABBGGRR")
+        if len(value) == 8:
+            value = "&H00" + value[2:]
+        return value
+
+    @field_validator("prefix")
+    @classmethod
+    def _override_tags_only(cls, value: str) -> str:
+        value = value.strip()
+        if not ASS_OVERRIDE_RE.match(value):
+            raise ValueError("prefix may contain only {...} override blocks")
+        return value
+
+
+class AssStylePlan(BaseModel):
+    styles: list[AssStyle] = Field(min_length=1, max_length=12)
+    speaker_styles: dict[str, str] = Field(default_factory=dict)
+
+
+class CustomSubtitleOut(BaseModel):
+    content: str
+    model: str
+    filename: str
+
+
+class SpeakerSuggestion(BaseModel):
+    speaker: str
+    name: str | None = None
+    reason: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _blank_names(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value or value.lower() in {"null", "none", "unknown", "n/a", "na", "-"}:
+            return None
+        return value
+
+
+class SpeakerSuggestions(BaseModel):
+    suggestions: list[SpeakerSuggestion] = Field(default_factory=list)
+
+
+class IdentifySpeakersOut(BaseModel):
+    suggestions: list[SpeakerSuggestion]
+    model: str

@@ -65,6 +65,7 @@ def _captions(cues: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "index": idx + 1,
                 "start": start_ms + CAPTION_OFFSET_MS,
                 "end": end_ms + CAPTION_OFFSET_MS,
+                "speaker": speaker,
                 "text": text,
             }
         )
@@ -93,6 +94,15 @@ def _ass_time(ms: int) -> str:
     ss = (ms // 1000) % 60
     ff = (ms % 1000) // 10
     return f"{hh}:{mm:02d}:{ss:02d}.{ff:02d}"
+
+
+def caption_cues(
+    transcript: dict[str, Any] | None, speaker_names: dict[str, str] | None = None
+) -> list[dict[str, Any]]:
+    """Numbered captions (with the caption offset) used by srt/vtt/ass exports."""
+    segments = (transcript or {}).get("segments") or []
+    cues = _apply_speaker_names(split_segments(segments), speaker_names)
+    return _captions(cues)
 
 
 def build_srt(captions: list[dict[str, Any]]) -> str:
