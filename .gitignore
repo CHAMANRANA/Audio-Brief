@@ -7,6 +7,9 @@
 /backend/package.json
 /backend/sample-transcript-2.json
 
+# local test media
+/Anatoly_Karpov_Interview.mp4
+
 .env
 .env.*
 !.env.example

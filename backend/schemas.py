@@ -31,6 +31,7 @@ class RecordingSummary(BaseModel):
     id: UUID
     original_filename: str
     file_type: str
+    media_kind: str = "audio"
     file_size: int
     duration_seconds: float | None = None
     language: str | None = None
@@ -58,6 +59,19 @@ class RecordingList(BaseModel):
 
 class SpeakerNamesUpdate(BaseModel):
     speaker_names: dict[str, str]
+
+
+class SubtitleRequest(BaseModel):
+    mode: Literal["soft", "burn"] = "soft"
+    format: Literal["srt", "vtt"] = "srt"
+
+
+class SubtitleExportOut(BaseModel):
+    mode: str
+    format: str
+    file_size: int
+    created_at: datetime
+    download_url: str
 
 
 class TalkTimeItem(BaseModel):

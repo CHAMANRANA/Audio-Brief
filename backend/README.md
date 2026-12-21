@@ -82,6 +82,10 @@ call external services.
 | `DELETE` | `/api/recordings/{id}` | Delete a recording and its upload |
 | `PATCH` | `/api/recordings/{id}/speakers` | Rename speakers |
 | `GET` | `/api/recordings/{id}/audio` | Stream the audio file |
+| `GET` | `/api/recordings/{id}/subtitles.vtt` | WebVTT track for the video player (`offset_ms`, `speakers`) |
+| `POST` | `/api/recordings/{id}/subtitles` | Inject subtitles into a video (`soft` track or `burn` in) |
+| `GET` | `/api/recordings/{id}/subtitled` | Stream the subtitled MP4 (`download=true` to save) |
+| `DELETE` | `/api/recordings/{id}/subtitles` | Remove the generated subtitled video |
 | `GET` | `/api/recordings/{id}/export?format=` | Export `srt`, `vtt`, `ass`, `txt` or `md` |
 | `GET` | `/api/recordings/{id}/analysis` | Cached analysis and talk time |
 | `POST` | `/api/recordings/{id}/analysis` | Queue AI analysis |

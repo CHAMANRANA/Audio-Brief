@@ -63,7 +63,15 @@ class Settings:
 
 settings = Settings()
 
-ALLOWED_EXTENSIONS = {".mp3", ".wav", ".ogg", ".m4a", ".flac", ".webm", ".mp4", ".aac", ".opus"}
+AUDIO_EXTENSIONS = {".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac", ".opus", ".wma", ".aiff"}
+VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi"}
+ALLOWED_EXTENSIONS = AUDIO_EXTENSIONS | VIDEO_EXTENSIONS
+
+
+def media_kind(file_type: str | None) -> str:
+    """Return "video" for video containers, "audio" for everything else."""
+    ext = f".{(file_type or '').lstrip('.').lower()}"
+    return "video" if ext in VIDEO_EXTENSIONS else "audio"
 
 WHISPER_MODELS = ["tiny", "base", "small", "medium", "large-v3"]
 COMPUTE_TYPES = ["float32", "float16", "int8"]

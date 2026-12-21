@@ -1,3 +1,4 @@
+import asyncio
 import mimetypes
 import shutil
 import subprocess
@@ -7,16 +8,18 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 
-from config import ALLOWED_EXTENSIONS, settings
-from models import Analysis, Recording
+from config import ALLOWED_EXTENSIONS, media_kind, settings
+from models import Analysis, Recording, SubtitleExport
 from schemas import (
     RecordingDetail,
     RecordingList,
     RecordingSummary,
     SpeakerNamesUpdate,
+    SubtitleExportOut,
+    SubtitleRequest,
     Transcript,
 )
-from services import exports
+from services import exports, video
 from services.jobs import job_manager
 
 router = APIRouter(prefix="/recordings", tags=["recordings"])
@@ -50,6 +53,7 @@ def _summary(rec: Recording, has_analysis: bool = False) -> RecordingSummary:
         id=rec.id,
         original_filename=rec.original_filename,
         file_type=rec.file_type,
+        media_kind=media_kind(rec.file_type),
         file_size=rec.file_size,
         duration_seconds=rec.duration_seconds,
         language=rec.language,
@@ -172,8 +176,10 @@ async def delete_recording(recording_id: UUID):
     rec = await _get_recording(recording_id)
     stored = rec.stored_filename
     await Analysis.filter(recording_id=recording_id).delete()
+    await SubtitleExport.filter(recording_id=recording_id).delete()
     await rec.delete()
     (settings.upload_dir / stored).unlink(missing_ok=True)
+    _subtitled_path(recording_id).unlink(missing_ok=True)
     return Response(status_code=204)
 
 
@@ -201,6 +207,101 @@ async def get_audio(recording_id: UUID, download: bool = Query(False)):
     if download:
         return FileResponse(path, media_type=media_type, filename=rec.original_filename)
     return FileResponse(path, media_type=media_type)
+
+
+@router.get("/{recording_id}/subtitles.vtt")
+async def player_subtitles(
+    recording_id: UUID,
+    offset_ms: int = Query(exports.CAPTION_OFFSET_MS, ge=-5000, le=5000),
+    speakers: bool = Query(True),
+):
+    """WebVTT track for the in-browser video player."""
+    rec = await _get_recording(recording_id)
+    if not rec.transcript:
+        raise HTTPException(status_code=409, detail="Transcript is not ready")
+    content = exports.build_player_vtt(
+        rec.transcript, rec.speaker_names, offset_ms=offset_ms, speakers=speakers
+    )
+    return Response(
+        content=content,
+        media_type="text/vtt; charset=utf-8",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+def _subtitled_path(recording_id: UUID) -> Path:
+    return settings.upload_dir / f"{recording_id}.subtitled.mp4"
+
+
+@router.post("/{recording_id}/subtitles", response_model=SubtitleExportOut, status_code=201)
+async def create_subtitles(recording_id: UUID, payload: SubtitleRequest):
+    rec = await _get_recording(recording_id)
+    if media_kind(rec.file_type) != "video":
+        raise HTTPException(status_code=400, detail="Subtitle injection needs a video file")
+    if not rec.transcript:
+        raise HTTPException(status_code=409, detail="Transcript is not ready")
+    if not video.ffmpeg_available():
+        raise HTTPException(status_code=503, detail="FFmpeg is not available on the server")
+
+    source = settings.upload_dir / rec.stored_filename
+    if not source.exists():
+        raise HTTPException(status_code=404, detail="Media file not found")
+
+    subtitle_text = exports.build_export(rec.transcript, payload.format, rec.speaker_names)
+    subtitle_path = settings.upload_dir / f"{recording_id}.subs.{payload.format}"
+    subtitle_path.write_text(subtitle_text, encoding="utf-8", newline="")
+    destination = _subtitled_path(recording_id)
+    try:
+        await asyncio.to_thread(
+            video.inject_subtitles,
+            source,
+            subtitle_path,
+            destination,
+            payload.mode,
+            payload.format,
+            Path(rec.stored_filename).suffix,
+        )
+    except video.SubtitleError as exc:
+        destination.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    finally:
+        subtitle_path.unlink(missing_ok=True)
+
+    await SubtitleExport.filter(recording_id=recording_id).delete()
+    export = await SubtitleExport.create(
+        recording_id=recording_id,
+        mode=payload.mode,
+        subtitle_format=payload.format,
+        stored_filename=destination.name,
+        file_size=destination.stat().st_size,
+    )
+    return SubtitleExportOut(
+        mode=export.mode,
+        format=export.subtitle_format,
+        file_size=export.file_size,
+        created_at=export.created_at,
+        download_url=f"/api/recordings/{recording_id}/subtitled?download=true",
+    )
+
+
+@router.get("/{recording_id}/subtitled")
+async def get_subtitled(recording_id: UUID, download: bool = Query(False)):
+    rec = await _get_recording(recording_id)
+    path = _subtitled_path(recording_id)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Subtitled video has not been generated")
+    filename = f"{Path(rec.original_filename).stem}.subtitled.mp4"
+    if download:
+        return FileResponse(path, media_type="video/mp4", filename=filename)
+    return FileResponse(path, media_type="video/mp4")
+
+
+@router.delete("/{recording_id}/subtitles", status_code=204)
+async def delete_subtitles(recording_id: UUID):
+    rec = await _get_recording(recording_id)
+    await SubtitleExport.filter(recording_id=recording_id).delete()
+    _subtitled_path(rec.id).unlink(missing_ok=True)
+    return Response(status_code=204)
 
 
 @router.get("/{recording_id}/export")

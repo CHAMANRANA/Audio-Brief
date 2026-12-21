@@ -42,6 +42,21 @@ class Analysis(Model):
         unique_together = (("recording", "kind", "transcript_hash"),)
 
 
+class SubtitleExport(Model):
+    id = fields.UUIDField(pk=True, default=uuid4)
+    recording = fields.ForeignKeyField(
+        "models.Recording", related_name="subtitle_exports", on_delete=fields.CASCADE
+    )
+    mode = fields.CharField(max_length=16, default="soft")
+    subtitle_format = fields.CharField(max_length=8, default="srt")
+    stored_filename = fields.CharField(max_length=255)
+    file_size = fields.BigIntField(default=0)
+    created_at = fields.DatetimeField(auto_now_add=True)
+
+    class Meta:
+        table = "subtitle_exports"
+
+
 class Setting(Model):
     key = fields.CharField(pk=True, max_length=64)
     value = fields.JSONField()
