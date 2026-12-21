@@ -111,7 +111,12 @@ export function RecordingsTable({ items, showActions = false, serialStart = 1, o
                                     <span className="text-break">{rec.original_filename}</span>
                                 </div>
                             </td>
-                            <td>{rec.file_type.toUpperCase()}</td>
+                            <td>
+                                {rec.file_type.toUpperCase()}
+                                {rec.media_kind === "video" && (
+                                    <span className="badge bg-body-secondary text-body border ms-1">Video</span>
+                                )}
+                            </td>
                             <td>{rec.duration_seconds != null ? formatTime(rec.duration_seconds) : "—"}</td>
                             <td>
                                 <span className={`badge ${statusClass(rec)}`}>

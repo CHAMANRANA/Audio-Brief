@@ -8,6 +8,7 @@ import type {
     RecordingList,
     SecretStatus,
     SecretVerifyResult,
+    SubtitleExport,
 } from "../types";
 
 export const API_BASE =
@@ -54,6 +55,30 @@ export async function updateSpeakerNames(
 
 export function audioUrl(id: string, download = false): string {
     return `${API_BASE}/recordings/${id}/audio${download ? "?download=true" : ""}`;
+}
+
+export function subtitlesUrl(id: string, offsetMs?: number): string {
+    const params = new URLSearchParams();
+    if (offsetMs !== undefined) params.set("offset_ms", String(offsetMs));
+    const query = params.toString();
+    return `${API_BASE}/recordings/${id}/subtitles.vtt${query ? `?${query}` : ""}`;
+}
+
+export function subtitledUrl(id: string, download = false): string {
+    return `${API_BASE}/recordings/${id}/subtitled${download ? "?download=true" : ""}`;
+}
+
+export async function createSubtitles(
+    id: string,
+    mode: "soft" | "burn",
+    format: "srt" | "vtt" = "srt"
+): Promise<SubtitleExport> {
+    const { data } = await api.post<SubtitleExport>(`/recordings/${id}/subtitles`, { mode, format });
+    return data;
+}
+
+export async function deleteSubtitles(id: string): Promise<void> {
+    await api.delete(`/recordings/${id}/subtitles`);
 }
 
 export function exportUrl(id: string, format: "txt" | "md" | "srt" | "vtt" | "ass"): string {

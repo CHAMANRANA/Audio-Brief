@@ -23,11 +23,18 @@ import { useColorScheme } from '../hooks/useColorScheme';
 import '../css/uploader.css';
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
-const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.webm', '.mp4', '.aac', '.opus'];
+const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.webm', '.mp4', '.aac', '.opus', '.mov', '.mkv', '.m4v', '.avi', '.wma'];
+const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.mkv', '.m4v', '.avi'];
 
-function isAudioFile(file: File) {
+function isMediaFile(file: File) {
     const name = file.name.toLowerCase();
-    return file.type.startsWith('audio/') || AUDIO_EXTENSIONS.some((ext) => name.endsWith(ext));
+    return file.type.startsWith('audio/') || file.type.startsWith('video/') || AUDIO_EXTENSIONS.some((ext) => name.endsWith(ext));
+}
+
+function isVideoFile(file: File | null) {
+    if (!file) return false;
+    const name = file.name.toLowerCase();
+    return file.type.startsWith('video/') || VIDEO_EXTENSIONS.some((ext) => name.endsWith(ext));
 }
 
 
@@ -120,8 +127,8 @@ export default function AudioPlayer() {
         setIsDragging(false);
         const dropped = e.dataTransfer.files?.[0];
         if (!dropped) return;
-        if (!isAudioFile(dropped)) {
-            toast.error('Please drop an audio file (MP3, WAV, OGG, ...)');
+        if (!isMediaFile(dropped)) {
+            toast.error('Please drop an audio or video file');
             return;
         }
         await selectFile(dropped);
@@ -253,20 +260,36 @@ export default function AudioPlayer() {
                     )}
                     <p className="text-body-secondary small mb-3">
                         {isDragging
-                            ? 'Drop the audio file here'
-                            : 'Supports MP3, WAV, or OGG — or drag and drop a file here'}
+                            ? 'Drop the file here'
+                            : 'Audio (MP3, WAV, OGG) or video (MP4, WEBM, MOV) — or drag and drop a file here'}
                     </p>
 
                     <label htmlFor="audioUpload" className="btn btn-primary btn-sm">
                         Browse Files
                     </label>
-                    <input type="file" id="audioUpload" accept="audio/*" className="d-none" onChange={handleFileChange} />
+                    <input type="file" id="audioUpload" accept="audio/*,video/*" className="d-none" onChange={handleFileChange} />
                 </div>
             </div>
 
 
-            {/* Waveform player */}
-            {audioUrl && (
+            {/* Waveform player for audio, video preview for video files */}
+            {audioUrl && isVideoFile(file) && (
+                <div className='d-flex flex-column gap-2'>
+                    <video
+                        key={audioUrl}
+                        className='w-100 rounded bg-black'
+                        style={{ maxHeight: '60vh' }}
+                        src={audioUrl}
+                        controls
+                        preload='metadata'
+                    />
+                    <span className='text-body-secondary small text-center'>
+                        Video preview — subtitles appear on the result page after processing.
+                    </span>
+                </div>
+            )}
+
+            {audioUrl && !isVideoFile(file) && (
                 <div className='d-flex flex-column gap-2 '>
                     <ModernAudioPlayer
                         key={audioUrl}

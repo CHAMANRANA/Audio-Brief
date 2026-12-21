@@ -1,0 +1,46 @@
+/* Vidstack player sized for the result page and themed with Bootstrap tokens. */
+.video-player {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--bs-border-radius);
+    overflow: hidden;
+    background-color: #000;
+    --media-brand: var(--bs-primary);
+    --media-focus-ring-color: var(--bs-primary);
+    --media-font-family: var(--bs-body-font-family);
+    --media-border-radius: var(--bs-border-radius);
+    --media-captions-text-color: #fff;
+    --media-captions-bg: rgb(0 0 0 / 0.72);
+    --media-captions-font-size: 1.05rem;
+}
+
+html[data-bs-theme="dark"] .video-player {
+    --media-brand: #93c5fd;
+    --media-focus-ring-color: #93c5fd;
+}
+
+.video-player [data-media-provider] video {
+    border-radius: inherit;
+}
+
+.video-player-wrapper {
+    position: relative;
+}
+
+/* Transcript cues rendered over the picture, synced to the player time. */
+.video-player-captions {
+    position: absolute;
+    left: 50%;
+    bottom: 4.5rem;
+    transform: translateX(-50%);
+    max-width: 90%;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--bs-border-radius);
+    background-color: rgb(0 0 0 / 0.72);
+    color: #fff;
+    font-size: 1.05rem;
+    line-height: 1.35;
+    text-align: center;
+    pointer-events: none;
+    white-space: pre-wrap;
+}

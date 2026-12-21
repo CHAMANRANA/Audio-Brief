@@ -9,11 +9,22 @@ import { formatTime } from "../utils/formatTime";
 import { getSpeakers } from "../utils/getSpeaker";
 import { languageName } from "../utils/languages";
 import { RecordingPlayer } from "../components/recordingPlayer";
+import { VideoPlayer } from "../components/videoPlayer";
+import { SubtitleExport } from "../components/subtitleExport";
 import { Transcript } from "../components/transcript";
 import { Save } from "../components/save";
 import { AnalysisPanel } from "../components/analysisPanel";
 import { segmentsAtom, diarizeAtom, playerApiAtom } from "../atoms/playerAtoms";
 import { speakerAtom } from "../atoms/speakerAtom";
+
+const VIDEO_MIME_TYPES: Record<string, string> = {
+    mp4: "video/mp4",
+    m4v: "video/x-m4v",
+    webm: "video/webm",
+    mov: "video/quicktime",
+    mkv: "video/x-matroska",
+    avi: "video/x-msvideo",
+};
 
 export function Result() {
     const { id } = useParams<{ id: string }>();
@@ -33,6 +44,7 @@ function ResultView({ id }: { id: string }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [tab, setTab] = useState<"transcript" | "analysis">("transcript");
+    const [subtitledSrc, setSubtitledSrc] = useState<string | null>(null);
 
     const setSegments = useSetAtom(segmentsAtom);
     const setDiarize = useSetAtom(diarizeAtom);
@@ -178,10 +190,24 @@ function ResultView({ id }: { id: string }) {
 
             {recording && recording.status === "completed" && recording.transcript && (
                 <>
-                    <RecordingPlayer
-                        src={audioUrl(recording.id)}
-                        name={recording.original_filename}
-                    />
+                    {recording.media_kind === "video" ? (
+                        <VideoPlayer
+                            src={subtitledSrc ?? audioUrl(recording.id)}
+                            title={recording.original_filename}
+                            segments={recording.transcript?.segments}
+                            speakerNames={recording.speaker_names}
+                            mimeType={
+                                subtitledSrc
+                                    ? "video/mp4"
+                                    : VIDEO_MIME_TYPES[recording.file_type] ?? "video/mp4"
+                            }
+                        />
+                    ) : (
+                        <RecordingPlayer
+                            src={audioUrl(recording.id)}
+                            name={recording.original_filename}
+                        />
+                    )}
 
                     <ul className="nav nav-tabs" role="tablist">
                         <li className="nav-item" role="presentation">
@@ -212,11 +238,17 @@ function ResultView({ id }: { id: string }) {
                         <div className="d-flex flex-column gap-3">
                             <div className="d-flex flex-wrap justify-content-center align-items-center gap-2">
                                 <Save />
+                                {recording.media_kind === "video" && (
+                                    <SubtitleExport
+                                        recordingId={recording.id}
+                                        onGenerated={setSubtitledSrc}
+                                    />
+                                )}
                                 <a
                                     className="btn btn-outline-secondary"
                                     href={audioUrl(recording.id, true)}
                                 >
-                                    Download audio
+                                    Download {recording.media_kind === "video" ? "video" : "audio"}
                                 </a>
                             </div>
                             <Transcript onSpeakerNamesChange={handleSpeakerNamesChange} />

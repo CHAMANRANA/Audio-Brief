@@ -14,6 +14,7 @@ export interface RecordingSummary {
     id: string;
     original_filename: string;
     file_type: string;
+    media_kind: "audio" | "video";
     file_size: number;
     duration_seconds: number | null;
     language: string | null;
@@ -116,4 +117,12 @@ export interface DeviceInfo {
     name: string;
     type: "cuda" | "cpu";
     memory_gb: number | null;
+}
+
+export interface SubtitleExport {
+    mode: "soft" | "burn";
+    format: "srt" | "vtt";
+    file_size: number;
+    created_at: string;
+    download_url: string;
 }
