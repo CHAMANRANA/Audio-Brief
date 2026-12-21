@@ -392,3 +392,119 @@ def test_canvas_video_missing_returns_404(client, fake_transcription):
     rec = _upload(client, "clip.wav")
     _wait(client, rec["id"])
     assert client.get(f"/api/recordings/{rec['id']}/canvas-video").status_code == 404
+
+
+def _make_test_video(path, seconds=2):
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-v", "error",
+            "-f", "lavfi", "-i", f"testsrc=size=320x240:rate=25:duration={seconds}",
+            "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+            str(path),
+        ],
+        capture_output=True,
+        check=True,
+        timeout=120,
+    )
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_apply_custom_subtitles_burns_ass_into_video(client, fake_transcription, monkeypatch, tmp_path):
+    from config import settings
+
+    rec = _upload(client, "clip.mp4")
+    _wait(client, rec["id"])
+    _make_test_video(settings.upload_dir / f"{rec['id']}.mp4")
+
+    async def fake_chat(messages, model, json_mode=True):
+        return _plan_json()
+
+    monkeypatch.setattr(analysis, "_chat", fake_chat)
+    generated = client.post(
+        f"/api/recordings/{rec['id']}/custom-subtitles",
+        json={"instructions": "Host in yellow at the top"},
+    )
+    assert generated.status_code == 200, generated.text
+    ass_path = settings.upload_dir / f"{rec['id']}.custom.ass"
+    assert ass_path.exists()
+    assert "Style: Host" in ass_path.read_text(encoding="utf-8")
+
+    applied = client.post(f"/api/recordings/{rec['id']}/custom-subtitles/apply")
+    assert applied.status_code == 200, applied.text
+    payload = applied.json()
+    assert payload["video_url"] == f"/api/recordings/{rec['id']}/custom-video"
+    assert payload["file_size"] > 0
+
+    output = settings.upload_dir / f"{rec['id']}.custom.mp4"
+    assert output.exists()
+    assert not video.has_subtitle_stream(output)
+    probe = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-show_entries", "stream=codec_type",
+            "-of", "csv=p=0", str(output),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    codec_types = probe.stdout.split()
+    assert "video" in codec_types
+    assert "audio" in codec_types
+    assert "subtitle" not in codec_types
+
+    stream = client.get(f"/api/recordings/{rec['id']}/custom-video")
+    assert stream.status_code == 200
+    assert stream.headers["content-type"] == "video/mp4"
+    ranged = client.get(
+        f"/api/recordings/{rec['id']}/custom-video", headers={"Range": "bytes=0-99"}
+    )
+    assert ranged.status_code == 206
+    assert len(ranged.content) == 100
+    download = client.get(f"/api/recordings/{rec['id']}/custom-video?download=true")
+    assert download.status_code == 200
+    assert "clip.custom.mp4" in download.headers.get("content-disposition", "")
+
+    assert client.delete(f"/api/recordings/{rec['id']}/custom-video").status_code == 204
+    assert not output.exists()
+    assert not ass_path.exists()
+    assert client.get(f"/api/recordings/{rec['id']}/custom-video").status_code == 404
+
+
+def test_apply_custom_subtitles_requires_generated_ass(client, fake_transcription):
+    rec = _upload(client, "clip.mp4")
+    _wait(client, rec["id"])
+    response = client.post(f"/api/recordings/{rec['id']}/custom-subtitles/apply")
+    assert response.status_code == 409
+    assert "Generate a custom subtitle first" in response.json()["detail"]
+
+
+def test_apply_custom_subtitles_rejects_audio(client, fake_transcription):
+    rec = _upload(client, "clip.wav")
+    _wait(client, rec["id"])
+    response = client.post(f"/api/recordings/{rec['id']}/custom-subtitles/apply")
+    assert response.status_code == 400
+    assert "video recordings" in response.json()["detail"]
+
+
+def test_delete_recording_removes_custom_files(client, fake_transcription, monkeypatch):
+    from config import settings
+
+    rec = _upload(client, "clip.mp4")
+    _wait(client, rec["id"])
+
+    async def fake_chat(messages, model, json_mode=True):
+        return _plan_json()
+
+    monkeypatch.setattr(analysis, "_chat", fake_chat)
+    assert client.post(
+        f"/api/recordings/{rec['id']}/custom-subtitles", json={"instructions": "yellow"}
+    ).status_code == 200
+    ass_path = settings.upload_dir / f"{rec['id']}.custom.ass"
+    custom_video = settings.upload_dir / f"{rec['id']}.custom.mp4"
+    custom_video.write_bytes(b"fake")
+    assert ass_path.exists()
+
+    assert client.delete(f"/api/recordings/{rec['id']}").status_code == 204
+    assert not ass_path.exists()
+    assert not custom_video.exists()

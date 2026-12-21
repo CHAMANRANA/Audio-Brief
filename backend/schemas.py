@@ -243,6 +243,12 @@ class CustomSubtitleOut(BaseModel):
     filename: str
 
 
+class CustomSubtitleApplyOut(BaseModel):
+    video_url: str
+    file_size: int
+    created_at: datetime
+
+
 class SpeakerSuggestion(BaseModel):
     speaker: str
     name: str | None = None

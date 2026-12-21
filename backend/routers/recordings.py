@@ -181,6 +181,8 @@ async def delete_recording(recording_id: UUID):
     (settings.upload_dir / stored).unlink(missing_ok=True)
     _subtitled_path(recording_id).unlink(missing_ok=True)
     _canvas_path(recording_id).unlink(missing_ok=True)
+    (settings.upload_dir / f"{recording_id}.custom.mp4").unlink(missing_ok=True)
+    (settings.upload_dir / f"{recording_id}.custom.ass").unlink(missing_ok=True)
     return Response(status_code=204)
 
 
