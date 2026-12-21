@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useAtomValue, useSetAtom } from "jotai";
 import { toast } from "react-toastify";
-import { audioUrl, getRecording, updateSpeakerNames } from "../api/client";
+import { apiErrorMessage, audioUrl, canvasVideoUrl, createCanvasVideo, getRecording, updateSpeakerNames } from "../api/client";
 import type { RecordingDetail } from "../types";
 import { isProcessing, statusClass, statusLabel } from "../utils/status";
 import { formatTime } from "../utils/formatTime";
@@ -11,6 +11,7 @@ import { languageName } from "../utils/languages";
 import { RecordingPlayer } from "../components/recordingPlayer";
 import { VideoPlayer } from "../components/videoPlayer";
 import { SubtitleExport } from "../components/subtitleExport";
+import { CustomSubtitle } from "../components/customSubtitle";
 import { Transcript } from "../components/transcript";
 import { Save } from "../components/save";
 import { AnalysisPanel } from "../components/analysisPanel";
@@ -45,6 +46,9 @@ function ResultView({ id }: { id: string }) {
     const [error, setError] = useState<string | null>(null);
     const [tab, setTab] = useState<"transcript" | "analysis">("transcript");
     const [subtitledSrc, setSubtitledSrc] = useState<string | null>(null);
+    const [canvasSrc, setCanvasSrc] = useState<string | null>(null);
+    const [viewAsVideo, setViewAsVideo] = useState(false);
+    const [canvasBusy, setCanvasBusy] = useState(false);
 
     const setSegments = useSetAtom(segmentsAtom);
     const setDiarize = useSetAtom(diarizeAtom);
@@ -120,6 +124,28 @@ function ResultView({ id }: { id: string }) {
     );
 
     const speakerNames = recording?.speaker_names ?? {};
+
+    async function toggleVideoView() {
+        if (viewAsVideo) {
+            setViewAsVideo(false);
+            return;
+        }
+        if (canvasSrc) {
+            setViewAsVideo(true);
+            return;
+        }
+        setCanvasBusy(true);
+        try {
+            await createCanvasVideo(id);
+            setCanvasSrc(canvasVideoUrl(id));
+            setViewAsVideo(true);
+            toast.success("Audio packed into a video view");
+        } catch (error) {
+            toast.error(apiErrorMessage(error, "Could not create the video view"));
+        } finally {
+            setCanvasBusy(false);
+        }
+    }
 
     return (
         <div className="container d-flex flex-column gap-3 py-3">
@@ -202,6 +228,14 @@ function ResultView({ id }: { id: string }) {
                                     : VIDEO_MIME_TYPES[recording.file_type] ?? "video/mp4"
                             }
                         />
+                    ) : viewAsVideo && canvasSrc ? (
+                        <VideoPlayer
+                            src={canvasSrc}
+                            title={recording.original_filename}
+                            segments={recording.transcript?.segments}
+                            speakerNames={recording.speaker_names}
+                            mimeType="video/mp4"
+                        />
                     ) : (
                         <RecordingPlayer
                             src={audioUrl(recording.id)}
@@ -238,12 +272,26 @@ function ResultView({ id }: { id: string }) {
                         <div className="d-flex flex-column gap-3">
                             <div className="d-flex flex-wrap justify-content-center align-items-center gap-2">
                                 <Save />
-                                {recording.media_kind === "video" && (
+                                {recording.media_kind === "video" ? (
                                     <SubtitleExport
                                         recordingId={recording.id}
                                         onGenerated={setSubtitledSrc}
                                     />
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-primary"
+                                        disabled={canvasBusy}
+                                        onClick={() => void toggleVideoView()}
+                                    >
+                                        {canvasBusy
+                                            ? "Preparing..."
+                                            : viewAsVideo
+                                                ? "Audio view"
+                                                : "View as video"}
+                                    </button>
                                 )}
+                                <CustomSubtitle recordingId={recording.id} />
                                 <a
                                     className="btn btn-outline-secondary"
                                     href={audioUrl(recording.id, true)}
@@ -251,7 +299,10 @@ function ResultView({ id }: { id: string }) {
                                     Download {recording.media_kind === "video" ? "video" : "audio"}
                                 </a>
                             </div>
-                            <Transcript onSpeakerNamesChange={handleSpeakerNamesChange} />
+                            <Transcript
+                                recordingId={recording.id}
+                                onSpeakerNamesChange={handleSpeakerNamesChange}
+                            />
                         </div>
                     )}
 

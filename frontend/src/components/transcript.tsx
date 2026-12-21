@@ -9,6 +9,7 @@ import { getSpeakers } from "../utils/getSpeaker";
 import { toast } from "react-toastify";
 import Highlighter from "react-highlight-words";
 import { confirmToast } from "../utils/confirmToast";
+import { IdentifySpeakers } from "./identifySpeakers";
 
 
 
@@ -29,8 +30,10 @@ function ShowSegment({ text, query }: { text: string; query: string }) {
 
 export function Transcript({
     onSpeakerNamesChange,
+    recordingId,
 }: {
     onSpeakerNamesChange?: (names: Record<string, string>) => void | Promise<void>;
+    recordingId?: string;
 } = {}) {
 
     const segments = useAtomValue(segmentsAtom)
@@ -102,6 +105,12 @@ export function Transcript({
 
     function handleSearchChange(e: React.ChangeEvent<HTMLInputElement>) {
         setQuery(e.target.value);
+    }
+
+    function applyIdentifiedNames(next: Record<string, string>) {
+        setRecords(next);
+        setSpeaker(next[selectedSpeaker] ?? speaker);
+        onSpeakerNamesChange?.(next);
     }
 
     function search(e: React.SubmitEvent<HTMLFormElement>) {
@@ -180,6 +189,14 @@ export function Transcript({
                     <input className="form-control me-2" onChange={(e) => handleSearchChange(e)} value={query} type="search" placeholder="Search" name="search" aria-label="Search" />
                     <button className="btn btn-outline-success" type="submit">Search</button>
                 </form>
+
+                {recordingId && (
+                    <IdentifySpeakers
+                        recordingId={recordingId}
+                        records={records}
+                        onApply={applyIdentifiedNames}
+                    />
+                )}
             </div>
 
 

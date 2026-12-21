@@ -2,7 +2,9 @@ import axios from "axios";
 import type {
     AnalysisOut,
     AppSettings,
+    CustomSubtitleOut,
     DeviceInfo,
+    IdentifySpeakersOut,
     OpenRouterModel,
     RecordingDetail,
     RecordingList,
@@ -15,6 +17,20 @@ export const API_BASE =
     (import.meta.env.VITE_API_URL as string | undefined) ?? "http://127.0.0.1:8000/api";
 
 const api = axios.create({ baseURL: API_BASE });
+
+export function apiErrorMessage(error: unknown, fallback: string): string {
+    if (axios.isAxiosError(error)) {
+        const detail = (error.response?.data as { detail?: unknown } | undefined)?.detail;
+        if (typeof detail === "string" && detail) return detail;
+        if (Array.isArray(detail) && detail.length > 0) {
+            const first = detail[0] as { msg?: string };
+            if (first?.msg) return first.msg;
+        }
+        if (error.message) return error.message;
+    }
+    if (error instanceof Error && error.message) return error.message;
+    return fallback;
+}
 
 export async function uploadRecording(file: File, diarize: boolean): Promise<RecordingDetail> {
     const form = new FormData();
@@ -132,4 +148,32 @@ export async function verifySecret(key: string): Promise<SecretVerifyResult> {
 export async function getDevices(): Promise<DeviceInfo[]> {
     const { data } = await api.get<{ devices: DeviceInfo[] }>("/system/devices");
     return data.devices;
+}
+
+export function canvasVideoUrl(id: string, download = false): string {
+    return `${API_BASE}/recordings/${id}/canvas-video${download ? "?download=true" : ""}`;
+}
+
+export async function createCanvasVideo(id: string): Promise<SubtitleExport> {
+    const { data } = await api.post<SubtitleExport>(`/recordings/${id}/canvas-video`);
+    return data;
+}
+
+export async function deleteCanvasVideo(id: string): Promise<void> {
+    await api.delete(`/recordings/${id}/canvas-video`);
+}
+
+export async function generateCustomSubtitles(
+    id: string,
+    instructions: string
+): Promise<CustomSubtitleOut> {
+    const { data } = await api.post<CustomSubtitleOut>(`/recordings/${id}/custom-subtitles`, {
+        instructions,
+    });
+    return data;
+}
+
+export async function identifySpeakers(id: string): Promise<IdentifySpeakersOut> {
+    const { data } = await api.post<IdentifySpeakersOut>(`/recordings/${id}/identify-speakers`);
+    return data;
 }

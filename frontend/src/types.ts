@@ -119,6 +119,23 @@ export interface DeviceInfo {
     memory_gb: number | null;
 }
 
+export interface CustomSubtitleOut {
+    content: string;
+    model: string;
+    filename: string;
+}
+
+export interface SpeakerSuggestion {
+    speaker: string;
+    name: string | null;
+    reason: string | null;
+}
+
+export interface IdentifySpeakersOut {
+    suggestions: SpeakerSuggestion[];
+    model: string;
+}
+
 export interface SubtitleExport {
     mode: "soft" | "burn";
     format: "srt" | "vtt";

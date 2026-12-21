@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { toast } from "react-toastify";
+import { apiErrorMessage, generateCustomSubtitles } from "../api/client";
+import type { CustomSubtitleOut } from "../types";
+
+interface CustomSubtitleProps {
+    recordingId: string;
+}
+
+const EXAMPLE =
+    "Speaker 1: bold yellow text at the top of the screen. Speaker 2: italic cyan text at the bottom.";
+
+function downloadAss(result: CustomSubtitleOut) {
+    const blob = new Blob([result.content], { type: "text/x-ssa;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = result.filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function styleNames(content: string): string[] {
+    return content
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("Style:"))
+        .map((line) => line.slice("Style:".length).split(",")[0].trim())
+        .filter(Boolean);
+}
+
+export function CustomSubtitle({ recordingId }: CustomSubtitleProps) {
+    const [open, setOpen] = useState(false);
+    const [instructions, setInstructions] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState<CustomSubtitleOut | null>(null);
+
+    async function generate() {
+        const text = instructions.trim();
+        if (!text) {
+            toast.info("Describe how the subtitles should look");
+            return;
+        }
+        setBusy(true);
+        try {
+            const out = await generateCustomSubtitles(recordingId, text);
+            setResult(out);
+            downloadAss(out);
+            toast.success("Custom subtitle generated");
+        } catch (error) {
+            toast.error(apiErrorMessage(error, "Could not generate the custom subtitle"));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <>
+            <button
+                type="button"
+                className="btn btn-outline-primary"
+                aria-expanded={open}
+                onClick={() => setOpen((value) => !value)}
+            >
+                Custom subtitle
+            </button>
+
+            {open && (
+                <div className="w-100 d-flex justify-content-center">
+                    <div className="card bg-body-tertiary text-start" style={{ maxWidth: "40rem", width: "100%" }}>
+                        <div className="card-body d-flex flex-column gap-2">
+                            <label htmlFor="customSubtitleStyle" className="form-label fw-semibold mb-0">
+                                Describe the style for each speaker
+                            </label>
+                            <textarea
+                                id="customSubtitleStyle"
+                                className="form-control"
+                                rows={3}
+                                maxLength={4000}
+                                placeholder={EXAMPLE}
+                                value={instructions}
+                                onChange={(e) => setInstructions(e.target.value)}
+                                disabled={busy}
+                            />
+                            <div className="form-text mt-0">
+                                Generates an .ASS subtitle with only the formatting changed — text and timings
+                                stay exactly the same.
+                            </div>
+                            <div className="d-flex flex-wrap align-items-center gap-2">
+                                <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    disabled={busy}
+                                    onClick={() => void generate()}
+                                >
+                                    {busy ? (
+                                        <>
+                                            <span
+                                                className="spinner-border spinner-border-sm me-1"
+                                                aria-hidden="true"
+                                            ></span>
+                                            Generating...
+                                        </>
+                                    ) : (
+                                        "Generate .ASS"
+                                    )}
+                                </button>
+                                {result && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary"
+                                        onClick={() => downloadAss(result)}
+                                    >
+                                        Download {result.filename}
+                                    </button>
+                                )}
+                            </div>
+                            {result && (
+                                <div className="small text-body-secondary">
+                                    Generated with {result.model}
+                                    {styleNames(result.content).length > 0
+                                        ? ` · styles: ${styleNames(result.content).join(", ")}`
+                                        : ""}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+}
