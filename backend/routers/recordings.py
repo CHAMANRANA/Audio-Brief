@@ -180,6 +180,7 @@ async def delete_recording(recording_id: UUID):
     await rec.delete()
     (settings.upload_dir / stored).unlink(missing_ok=True)
     _subtitled_path(recording_id).unlink(missing_ok=True)
+    _canvas_path(recording_id).unlink(missing_ok=True)
     return Response(status_code=204)
 
 
@@ -301,6 +302,76 @@ async def delete_subtitles(recording_id: UUID):
     rec = await _get_recording(recording_id)
     await SubtitleExport.filter(recording_id=recording_id).delete()
     _subtitled_path(rec.id).unlink(missing_ok=True)
+    return Response(status_code=204)
+
+
+def _canvas_path(recording_id: UUID) -> Path:
+    return settings.upload_dir / f"{recording_id}.canvas.mp4"
+
+
+@router.post("/{recording_id}/canvas-video", response_model=SubtitleExportOut, status_code=201)
+async def create_canvas_video(recording_id: UUID):
+    """Pack an audio recording into an MP4 with a black canvas and soft subtitles."""
+    rec = await _get_recording(recording_id)
+    if media_kind(rec.file_type) == "video":
+        raise HTTPException(status_code=400, detail="This recording is already a video")
+    if not rec.transcript:
+        raise HTTPException(status_code=409, detail="Transcript is not ready")
+    if not video.ffmpeg_available():
+        raise HTTPException(status_code=503, detail="FFmpeg is not available on the server")
+
+    source = settings.upload_dir / rec.stored_filename
+    if not source.exists():
+        raise HTTPException(status_code=404, detail="Audio file not found")
+
+    subtitle_text = exports.build_export(rec.transcript, "srt", rec.speaker_names)
+    subtitle_path = settings.upload_dir / f"{recording_id}.canvas.srt"
+    subtitle_path.write_text(subtitle_text, encoding="utf-8", newline="")
+    destination = _canvas_path(recording_id)
+    try:
+        await asyncio.to_thread(
+            video.pack_audio_as_video, source, subtitle_path, destination, "srt"
+        )
+    except video.SubtitleError as exc:
+        destination.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    finally:
+        subtitle_path.unlink(missing_ok=True)
+
+    await SubtitleExport.filter(recording_id=recording_id, mode="canvas").delete()
+    export = await SubtitleExport.create(
+        recording_id=recording_id,
+        mode="canvas",
+        subtitle_format="srt",
+        stored_filename=destination.name,
+        file_size=destination.stat().st_size,
+    )
+    return SubtitleExportOut(
+        mode=export.mode,
+        format=export.subtitle_format,
+        file_size=export.file_size,
+        created_at=export.created_at,
+        download_url=f"/api/recordings/{recording_id}/canvas-video?download=true",
+    )
+
+
+@router.get("/{recording_id}/canvas-video")
+async def get_canvas_video(recording_id: UUID, download: bool = Query(False)):
+    rec = await _get_recording(recording_id)
+    path = _canvas_path(recording_id)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Video view has not been generated")
+    if download:
+        filename = f"{Path(rec.original_filename).stem}.mp4"
+        return FileResponse(path, media_type="video/mp4", filename=filename)
+    return FileResponse(path, media_type="video/mp4")
+
+
+@router.delete("/{recording_id}/canvas-video", status_code=204)
+async def delete_canvas_video(recording_id: UUID):
+    rec = await _get_recording(recording_id)
+    await SubtitleExport.filter(recording_id=recording_id, mode="canvas").delete()
+    _canvas_path(rec.id).unlink(missing_ok=True)
     return Response(status_code=204)
 
 

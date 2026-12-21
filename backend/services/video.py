@@ -127,6 +127,67 @@ def inject_subtitles(
         raise SubtitleError("FFmpeg produced no output")
 
 
+def pack_audio_as_video(
+    source: Path,
+    subtitles: Path | None,
+    destination: Path,
+    subtitle_format: str = "srt",
+) -> None:
+    """Pack an audio file into an MP4 with a plain black video canvas.
+
+    The canvas carries no picture; subtitles are written over it by the player
+    (and are also muxed as a soft track when `subtitles` is given).
+    """
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.unlink(missing_ok=True)
+
+    args = [
+        FFMPEG,
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=black:s=1280x720:r=25",
+        "-i",
+        str(source),
+    ]
+    if subtitles is not None:
+        args += ["-i", str(subtitles)]
+    args += ["-map", "0:v:0", "-map", "1:a:0"]
+    if subtitles is not None:
+        args += ["-map", "2:0"]
+    args += [
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-tune",
+        "stillimage",
+        "-crf",
+        "30",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+    ]
+    if subtitles is not None:
+        args += [
+            "-c:s",
+            "mov_text",
+            "-metadata:s:s:0",
+            "language=eng",
+            "-metadata:s:s:0",
+            "title=Transcript",
+        ]
+    args += ["-shortest", "-movflags", "+faststart", str(destination)]
+    _run(args)
+
+    if not destination.exists() or destination.stat().st_size == 0:
+        raise SubtitleError("FFmpeg produced no output")
+
+
 def has_subtitle_stream(path: Path) -> bool:
     """True when the file contains at least one subtitle stream."""
     try:
