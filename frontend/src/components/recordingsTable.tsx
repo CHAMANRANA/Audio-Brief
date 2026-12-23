@@ -1,8 +1,14 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "react-toastify";
-import { audioUrl, deleteRecording, exportUrl } from "../api/client";
-import type { RecordingSummary } from "../types";
+import {
+    audioUrl,
+    customSubtitleAssUrl,
+    deleteRecording,
+    exportUrl,
+    listCustomSubtitles,
+} from "../api/client";
+import type { CustomSubtitleSummary, RecordingSummary } from "../types";
 import { formatTime } from "../utils/formatTime";
 import { confirmToast } from "../utils/confirmToast";
 import { isProcessing, statusClass, statusLabel } from "../utils/status";
@@ -19,6 +25,27 @@ interface Props {
 export function RecordingsTable({ items, showActions = false, serialStart = 1, onChanged }: Props) {
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const [playingId, setPlayingId] = useState<string | null>(null);
+    const [customByRecording, setCustomByRecording] = useState<
+        Record<string, CustomSubtitleSummary[]>
+    >({});
+
+    function loadCustomSubtitles(rec: RecordingSummary) {
+        if (customByRecording[rec.id]) return;
+        listCustomSubtitles(rec.id)
+            .then((items) => {
+                setCustomByRecording((prev) => ({ ...prev, [rec.id]: items }));
+            })
+            .catch(() => {
+                setCustomByRecording((prev) => ({ ...prev, [rec.id]: [] }));
+            });
+    }
+
+    function handleCustomExport(rec: RecordingSummary, subtitleId: string) {
+        const link = document.createElement("a");
+        link.href = customSubtitleAssUrl(rec.id, subtitleId);
+        link.download = "";
+        link.click();
+    }
 
     function togglePlay(rec: RecordingSummary) {
         const audio = audioRef.current;
@@ -79,7 +106,7 @@ export function RecordingsTable({ items, showActions = false, serialStart = 1, o
                         {showActions && (
                             <>
                                 <th scope="col">Download audio</th>
-                                <th scope="col">Save as</th>
+                                <th scope="col">Save subtitle</th>
                                 <th scope="col"></th>
                             </>
                         )}
@@ -156,8 +183,9 @@ export function RecordingsTable({ items, showActions = false, serialStart = 1, o
                                                 data-bs-popper-config='{"strategy":"fixed"}'
                                                 aria-expanded="false"
                                                 disabled={rec.status !== "completed"}
+                                                onClick={() => loadCustomSubtitles(rec)}
                                             >
-                                                Save as
+                                                Save subtitle
                                             </button>
                                             <ul className="dropdown-menu">
                                                 {EXPORT_FORMATS.map((fmt) => (
@@ -171,6 +199,31 @@ export function RecordingsTable({ items, showActions = false, serialStart = 1, o
                                                         </button>
                                                     </li>
                                                 ))}
+                                                {(customByRecording[rec.id] ?? []).length > 0 && (
+                                                    <>
+                                                        <li><hr className="dropdown-divider" /></li>
+                                                        <li>
+                                                            <h6 className="dropdown-header">
+                                                                Custom subtitles (.ASS)
+                                                            </h6>
+                                                        </li>
+                                                        {(customByRecording[rec.id] ?? []).map(
+                                                            (entry, index) => (
+                                                                <li key={entry.id}>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="dropdown-item"
+                                                                        onClick={() =>
+                                                                            handleCustomExport(rec, entry.id)
+                                                                        }
+                                                                    >
+                                                                        {entry.name ?? `Custom ${index + 1}`}
+                                                                    </button>
+                                                                </li>
+                                                            )
+                                                        )}
+                                                    </>
+                                                )}
                                             </ul>
                                         </div>
                                     </td>

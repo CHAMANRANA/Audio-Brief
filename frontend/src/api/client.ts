@@ -203,6 +203,22 @@ export async function deleteCustomSubtitle(id: string, subtitleId: string): Prom
     await api.delete(`/recordings/${id}/custom-subtitles/${subtitleId}`);
 }
 
+export async function renameCustomSubtitle(
+    id: string,
+    subtitleId: string,
+    name: string
+): Promise<CustomSubtitleSummary> {
+    const { data } = await api.patch<CustomSubtitleSummary>(
+        `/recordings/${id}/custom-subtitles/${subtitleId}`,
+        { name }
+    );
+    return data;
+}
+
+export function customSubtitleAssUrl(id: string, subtitleId: string): string {
+    return `${API_BASE}/recordings/${id}/custom-subtitles/${subtitleId}/ass`;
+}
+
 export async function identifySpeakers(id: string): Promise<IdentifySpeakersOut> {
     const { data } = await api.post<IdentifySpeakersOut>(`/recordings/${id}/identify-speakers`);
     return data;

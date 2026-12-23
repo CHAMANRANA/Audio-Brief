@@ -9,10 +9,13 @@ import {
     canvasVideoUrl,
     createCanvasVideo,
     customSubtitleVideoUrl,
+    deleteCustomSubtitle,
     getRecording,
     listCustomSubtitles,
+    renameCustomSubtitle,
     updateSpeakerNames,
 } from "../api/client";
+import { confirmToast } from "../utils/confirmToast";
 import type { CustomSubtitleOut, CustomSubtitleSummary, RecordingDetail } from "../types";
 import { isProcessing, statusClass, statusLabel } from "../utils/status";
 import { formatTime } from "../utils/formatTime";
@@ -57,6 +60,11 @@ export function Result() {
     return <ResultView key={id} id={id} />;
 }
 
+function subtitleLabel(entry: CustomSubtitleSummary, index: number): string {
+    if (entry.name) return entry.name;
+    return `Custom ${index + 1}${entry.styles.length > 0 ? ` · ${entry.styles.join(", ")}` : ""}`;
+}
+
 function ResultView({ id }: { id: string }) {
     const navigate = useNavigate();
     const [recording, setRecording] = useState<RecordingDetail | null>(null);
@@ -71,6 +79,10 @@ function ResultView({ id }: { id: string }) {
     const [selectedSubtitleId, setSelectedSubtitleId] = useState<string | null>(null);
     const [customVideoUrls, setCustomVideoUrls] = useState<Record<string, string>>({});
     const [applyingId, setApplyingId] = useState<string | null>(null);
+    const [renamingId, setRenamingId] = useState<string | null>(null);
+    const [renameValue, setRenameValue] = useState("");
+    const [savingRename, setSavingRename] = useState(false);
+    const subtitleToggleRef = useRef<HTMLButtonElement>(null);
 
     const setSegments = useSetAtom(segmentsAtom);
     const setDiarize = useSetAtom(diarizeAtom);
@@ -220,6 +232,7 @@ function ResultView({ id }: { id: string }) {
     async function handleCustomSubtitleCreated(entry: CustomSubtitleOut) {
         const summary: CustomSubtitleSummary = {
             id: entry.id,
+            name: entry.name,
             instructions: entry.instructions,
             model: entry.model,
             styles: entry.styles,
@@ -231,7 +244,12 @@ function ResultView({ id }: { id: string }) {
         await applyAndSelect(summary);
     }
 
+    function closeSubtitleMenu() {
+        subtitleToggleRef.current?.click();
+    }
+
     function handleSubtitleChange(value: string) {
+        closeSubtitleMenu();
         if (value === "original") {
             setSelectedSubtitleId(null);
             return;
@@ -247,8 +265,59 @@ function ResultView({ id }: { id: string }) {
         });
     }
 
+    async function handleRenameSubtitle(entry: CustomSubtitleSummary) {
+        const name = renameValue.trim();
+        if (!name) {
+            toast.info("Subtitle name cannot be empty");
+            return;
+        }
+        setSavingRename(true);
+        try {
+            const updated = await renameCustomSubtitle(id, entry.id, name);
+            setCustomSubtitles((prev) =>
+                prev.map((item) => (item.id === entry.id ? { ...item, name: updated.name } : item))
+            );
+            setRenamingId(null);
+            closeSubtitleMenu();
+            toast.success("Subtitle renamed");
+        } catch (err) {
+            toast.error(apiErrorMessage(err, "Could not rename the subtitle"));
+        } finally {
+            setSavingRename(false);
+        }
+    }
+
+    function handleDeleteSubtitle(entry: CustomSubtitleSummary, label: string) {
+        confirmToast(
+            `Delete custom subtitle "${label}"?`,
+            async () => {
+                try {
+                    await deleteCustomSubtitle(id, entry.id);
+                    setCustomSubtitles((prev) => prev.filter((item) => item.id !== entry.id));
+                    setCustomVideoUrls((prev) => {
+                        const next = { ...prev };
+                        delete next[entry.id];
+                        return next;
+                    });
+                    if (selectedSubtitleId === entry.id) setSelectedSubtitleId(null);
+                    toast.success("Custom subtitle deleted");
+                } catch (err) {
+                    toast.error(apiErrorMessage(err, "Could not delete the subtitle"));
+                }
+            },
+            "Delete"
+        );
+    }
+
     const customVideoSrc = selectedSubtitleId ? customVideoUrls[selectedSubtitleId] ?? null : null;
     const isVideoRecording = recording?.media_kind === "video";
+    const selectedIndex = customSubtitles.findIndex((item) => item.id === selectedSubtitleId);
+    const selectedLabel =
+        selectedIndex >= 0 ? subtitleLabel(customSubtitles[selectedIndex], selectedIndex) : "Original";
+    const customSubtitleOptions = customSubtitles.map((entry, index) => ({
+        id: entry.id,
+        label: subtitleLabel(entry, index),
+    }));
 
     return (
         <div className="container d-flex flex-column gap-3 py-3">
@@ -393,25 +462,119 @@ function ResultView({ id }: { id: string }) {
                                 </div>
                             </>
                         )}
-                        <label htmlFor="subtitleTrack" className="form-label mb-0 fw-semibold">
-                            Subtitles
-                        </label>
-                        <select
-                            id="subtitleTrack"
-                            className="form-select form-select-sm w-auto"
-                            value={selectedSubtitleId ?? "original"}
-                            disabled={applyingId !== null}
-                            onChange={(e) => handleSubtitleChange(e.target.value)}
-                        >
-                            <option value="original">Original</option>
-                            {customSubtitles.map((entry, index) => (
-                                <option key={entry.id} value={entry.id}>
-                                    {`Custom ${index + 1}${
-                                        entry.styles.length > 0 ? ` · ${entry.styles.join(", ")}` : ""
-                                    }`}
-                                </option>
-                            ))}
-                        </select>
+                        <div className="dropdown">
+                            <button
+                                ref={subtitleToggleRef}
+                                className="btn btn-outline-secondary btn-sm dropdown-toggle"
+                                type="button"
+                                data-bs-toggle="dropdown"
+                                data-bs-auto-close="outside"
+                                data-bs-popper-config='{"strategy":"fixed"}'
+                                aria-expanded="false"
+                                disabled={applyingId !== null}
+                            >
+                                Subtitles: {selectedLabel}
+                            </button>
+                            <ul className="dropdown-menu" data-bs-popper-config='{"strategy":"fixed"}'>
+                                <li>
+                                    <button
+                                        type="button"
+                                        className={`dropdown-item ${selectedSubtitleId === null ? "active" : ""}`}
+                                        onClick={() => handleSubtitleChange("original")}
+                                    >
+                                        Original
+                                    </button>
+                                </li>
+                                {customSubtitles.length > 0 && (
+                                    <li><hr className="dropdown-divider" /></li>
+                                )}
+                                {customSubtitles.map((entry, index) => {
+                                    const label = subtitleLabel(entry, index);
+                                    if (renamingId === entry.id) {
+                                        return (
+                                            <li key={entry.id} className="px-2 py-1">
+                                                <form
+                                                    className="d-flex gap-1"
+                                                    onSubmit={(e) => {
+                                                        e.preventDefault();
+                                                        void handleRenameSubtitle(entry);
+                                                    }}
+                                                >
+                                                    <input
+                                                        className="form-control form-control-sm"
+                                                        aria-label="Subtitle name"
+                                                        value={renameValue}
+                                                        maxLength={120}
+                                                        autoFocus
+                                                        onChange={(e) => setRenameValue(e.target.value)}
+                                                    />
+                                                    <button
+                                                        type="submit"
+                                                        className="btn btn-sm btn-primary"
+                                                        disabled={savingRename}
+                                                    >
+                                                        Save
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-sm btn-outline-secondary"
+                                                        onClick={() => setRenamingId(null)}
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </form>
+                                            </li>
+                                        );
+                                    }
+                                    return (
+                                        <li key={entry.id} className="d-flex align-items-center">
+                                            <button
+                                                type="button"
+                                                className={`dropdown-item flex-grow-1 ${selectedSubtitleId === entry.id ? "active" : ""}`}
+                                                onClick={() => handleSubtitleChange(entry.id)}
+                                            >
+                                                {label}
+                                            </button>
+                                            <div className="dropdown">
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-sm btn-link text-body-secondary px-2"
+                                                    data-bs-toggle="dropdown"
+                                                    data-bs-popper-config='{"strategy":"fixed"}'
+                                                    aria-label={`Options for ${label}`}
+                                                    title="Rename or delete"
+                                                >
+                                                    &#8942;
+                                                </button>
+                                                <ul className="dropdown-menu dropdown-menu-end">
+                                                    <li>
+                                                        <button
+                                                            type="button"
+                                                            className="dropdown-item"
+                                                            onClick={() => {
+                                                                setRenamingId(entry.id);
+                                                                setRenameValue(label);
+                                                            }}
+                                                        >
+                                                            Rename subtitle
+                                                        </button>
+                                                    </li>
+                                                    <li>
+                                                        <button
+                                                            type="button"
+                                                            className="dropdown-item text-danger"
+                                                            onClick={() => handleDeleteSubtitle(entry, label)}
+                                                        >
+                                                            Delete subtitle
+                                                        </button>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
                         {applyingId && (
                             <span className="text-body-secondary small d-inline-flex align-items-center gap-1">
                                 <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
@@ -456,7 +619,10 @@ function ResultView({ id }: { id: string }) {
                     {tab === "transcript" && (
                         <div className="d-flex flex-column gap-3">
                             <div className="d-flex flex-wrap justify-content-center align-items-center gap-2">
-                                <Save />
+                                <Save
+                                    recordingId={recording.id}
+                                    customSubtitles={customSubtitleOptions}
+                                />
                                 {isVideoRecording ? (
                                     <SubtitleExport
                                         recordingId={recording.id}

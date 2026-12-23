@@ -4,10 +4,15 @@ import subsrt from "subsrt-ts";
 import { speakerAtom } from "../atoms/speakerAtom";
 import { segmentsAtom } from "../atoms/playerAtoms";
 import { splitSegments } from "../utils/splitSegments";
+import { customSubtitleAssUrl } from "../api/client";
 
+interface SaveProps {
+    recordingId?: string;
+    /** Generated custom subtitles; each one downloads its .ASS file. */
+    customSubtitles?: { id: string; label: string }[];
+}
 
-
-export function Save() {
+export function Save({ recordingId, customSubtitles = [] }: SaveProps = {}) {
 
     const record = useAtomValue(speakerAtom)
     const mergedSegments = splitSegments(useAtomValue(segmentsAtom))
@@ -73,10 +78,19 @@ export function Save() {
 
 
 
+    function downloadCustomAss(e: React.MouseEvent<HTMLAnchorElement>, subtitleId: string) {
+        e.preventDefault();
+        if (!recordingId) return;
+        const link = document.createElement("a");
+        link.href = customSubtitleAssUrl(recordingId, subtitleId);
+        link.download = "";
+        link.click();
+    }
+
     return (
         <div className="dropdown">
             <button className="btn btn-success dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                Save as
+                Save subtitle
             </button>
             <ul className="dropdown-menu dropdown-menu">
                 <li><a className="dropdown-item btn" onClick={(e) => downloadTextFile(e, "txt")}>.TXT</a></li>
@@ -84,6 +98,22 @@ export function Save() {
                 <li><a className="dropdown-item btn" onClick={(e) => downloadFile(e,"srt")} >.SRT</a></li>
                 <li><a className="dropdown-item btn" onClick={(e) => downloadFile(e,"vtt")}  >.VTT</a></li>
                  <li><a className="dropdown-item btn" onClick={(e) => downloadFile(e,"ass")}  >.ASS</a></li>
+                {recordingId && customSubtitles.length > 0 && (
+                    <>
+                        <li><hr className="dropdown-divider" /></li>
+                        <li><h6 className="dropdown-header">Custom subtitles (.ASS)</h6></li>
+                        {customSubtitles.map((entry) => (
+                            <li key={entry.id}>
+                                <a
+                                    className="dropdown-item btn"
+                                    onClick={(e) => downloadCustomAss(e, entry.id)}
+                                >
+                                    {entry.label}
+                                </a>
+                            </li>
+                        ))}
+                    </>
+                )}
             </ul>
         </div>
     )

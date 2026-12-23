@@ -45,7 +45,6 @@ export function CustomSubtitle({ recordingId, onCreated }: CustomSubtitleProps) 
         try {
             const out = await generateCustomSubtitles(recordingId, text);
             setResult(out);
-            downloadAss(out);
 
             setApplying(true);
             try {

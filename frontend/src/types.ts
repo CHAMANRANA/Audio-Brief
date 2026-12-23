@@ -121,6 +121,7 @@ export interface DeviceInfo {
 
 export interface CustomSubtitleSummary {
     id: string;
+    name: string | null;
     instructions: string;
     model: string;
     styles: string[];
