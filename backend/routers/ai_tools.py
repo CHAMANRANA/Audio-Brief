@@ -12,6 +12,7 @@ from schemas import (
     CustomSubtitleApplyOut,
     CustomSubtitleList,
     CustomSubtitleOut,
+    CustomSubtitleRename,
     CustomSubtitleRequest,
     CustomSubtitleSummary,
     IdentifySpeakersOut,
@@ -55,6 +56,7 @@ def _summary(rec: Recording, entry: CustomSubtitle) -> CustomSubtitleSummary:
     ).exists()
     return CustomSubtitleSummary(
         id=entry.id,
+        name=entry.name,
         instructions=entry.instructions,
         model=entry.model,
         styles=entry.styles or [],
@@ -189,6 +191,20 @@ async def download_custom_ass(recording_id: UUID, subtitle_id: UUID):
         media_type="text/x-ssa; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{_ass_filename(rec)}"'},
     )
+
+
+@router.patch("/{recording_id}/custom-subtitles/{subtitle_id}", response_model=CustomSubtitleSummary)
+async def rename_custom_subtitle(
+    recording_id: UUID, subtitle_id: UUID, payload: CustomSubtitleRename
+):
+    rec = await _get_recording(recording_id)
+    entry = await _get_entry(recording_id, subtitle_id)
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Subtitle name cannot be empty")
+    entry.name = name
+    await entry.save()
+    return _summary(rec, entry)
 
 
 @router.delete("/{recording_id}/custom-subtitles/{subtitle_id}", status_code=204)

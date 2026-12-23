@@ -64,6 +64,7 @@ class CustomSubtitle(Model):
     recording = fields.ForeignKeyField(
         "models.Recording", related_name="custom_subtitles", on_delete=fields.CASCADE
     )
+    name = fields.CharField(max_length=120, null=True)
     instructions = fields.TextField()
     model = fields.CharField(max_length=128)
     ass_content = fields.TextField()

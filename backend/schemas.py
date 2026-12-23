@@ -239,12 +239,17 @@ class AssStylePlan(BaseModel):
 
 class CustomSubtitleSummary(BaseModel):
     id: UUID
+    name: str | None = None
     instructions: str
     model: str
     styles: list[str] = Field(default_factory=list)
     has_video: bool = False
     video_url: str | None = None
     created_at: datetime
+
+
+class CustomSubtitleRename(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
 
 
 class CustomSubtitleList(BaseModel):

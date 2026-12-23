@@ -530,6 +530,32 @@ def test_custom_subtitles_are_kept_per_generation(client, fake_transcription, mo
     assert [item["id"] for item in listed] == [second["id"]]
 
 
+def test_rename_custom_subtitle(client, fake_transcription, monkeypatch):
+    rec = _upload(client, "clip.mp4")
+    _wait(client, rec["id"])
+    async def fake_chat(messages, model, json_mode=True):
+        return _plan_json()
+
+    monkeypatch.setattr(analysis, "_chat", fake_chat)
+    created = client.post(
+        f"/api/recordings/{rec['id']}/custom-subtitles", json={"instructions": "yellow"}
+    ).json()
+    assert created["name"] is None
+
+    url = f"/api/recordings/{rec['id']}/custom-subtitles/{created['id']}"
+    renamed = client.patch(url, json={"name": "  Interview style  "})
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "Interview style"
+
+    listed = client.get(f"/api/recordings/{rec['id']}/custom-subtitles").json()["items"]
+    assert listed[0]["name"] == "Interview style"
+    assert client.patch(url, json={"name": "   "}).status_code in (400, 422)
+    assert client.patch(
+        f"/api/recordings/{rec['id']}/custom-subtitles/00000000-0000-0000-0000-000000000000",
+        json={"name": "x"},
+    ).status_code == 404
+
+
 def test_apply_custom_subtitles_unknown_entry_returns_404(client, fake_transcription):
     rec = _upload(client, "clip.mp4")
     _wait(client, rec["id"])
