@@ -1,6 +1,10 @@
-# Installed into the conda env "whisperx" (Python 3.10).
-# whisperx, torch, torchaudio, fastapi, uvicorn, pydantic, httpx,
-# python-multipart and python-dotenv are already present in that env.
+# Backend dependencies, installed into the conda env "whisperx" (Python 3.10)
+# after whisperx and PyTorch (see the README at the repository root).
+fastapi>=0.110
+uvicorn>=0.29
+httpx>=0.27
+python-multipart>=0.0.9
+python-dotenv>=1.0
 tortoise-orm>=1.0
 aiosqlite>=0.20
 cryptography>=41
