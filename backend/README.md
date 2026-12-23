@@ -1,15 +1,23 @@
 # AudioBrief backend
 
-FastAPI backend for AudioTranscribe: uploads audio, transcribes with WhisperX
-(optional speaker diarization), exports transcripts, generates AI analysis via
-OpenRouter, and stores settings and encrypted API tokens in SQLite.
+FastAPI backend for AudioBrief: uploads audio and video, transcribes with
+WhisperX (optional speaker diarization), exports transcripts and subtitles,
+injects subtitles into video (soft track, burn-in, black-canvas video for
+audio), generates custom AI-formatted ASS subtitles and speaker-name
+suggestions, produces AI analysis via OpenRouter, and stores settings and
+encrypted API tokens in SQLite (Tortoise ORM).
+
+For the full installation guide (Miniconda, PyTorch, WhisperX, Hugging Face
+access, Bun and the frontend) see the [root README](../README.md).
 
 ## Requirements
 
-- Python 3.10 with a conda env named `whisperx` that has WhisperX, PyTorch,
-  FastAPI, Uvicorn, Pydantic, httpx, python-multipart and python-dotenv
-  installed (see `requirements.txt` for the extra packages).
-- FFmpeg on `PATH` (used by WhisperX to decode audio).
+- Python 3.10 with a conda env named `whisperx` that has WhisperX and PyTorch
+  installed (see the root README). The API packages are listed in
+  `requirements.txt`.
+- FFmpeg on `PATH` (or installed with conda in the `whisperx` env) — used by
+  WhisperX to decode audio and by the subtitle/video tools (muxing, burn-in,
+  canvas video).
 - A CUDA GPU is optional; CPU works but is much slower.
 
 ## Setup
@@ -17,10 +25,10 @@ OpenRouter, and stores settings and encrypted API tokens in SQLite.
 ```bash
 conda activate whisperx
 pip install -r requirements.txt
-cp .env.example .env
+cp .env.example .env   # optional, only to change defaults
 ```
 
-`cryptography` is required for encrypted token storage.
+`cryptography` (in `requirements.txt`) is required for encrypted token storage.
 
 ## Configuration
 
@@ -46,8 +54,11 @@ into encrypted storage and removed from the file. Set
 
 Runtime files live in `backend/data/` (gitignored):
 
-- `audiobrief.db` — SQLite database (recordings, analyses, settings, secrets)
-- `uploads/` — uploaded audio files
+- `audiobrief.db` — SQLite database (recordings, analyses, custom subtitles,
+  subtitle exports, settings, secrets)
+- `uploads/` — uploaded audio/video files plus derived files
+  (`{id}.subtitled.mp4`, `{id}.canvas.mp4`, `{id}.custom-{subtitle_id}.mp4`,
+  `{id}.{subtitle_id}.ass`)
 - `secret.key` — Fernet master key generated on first use
 
 ## Run
@@ -76,17 +87,26 @@ call external services.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/health` | Health check |
-| `POST` | `/api/recordings?diarize=` | Upload audio and queue transcription |
+| `POST` | `/api/recordings?diarize=` | Upload audio or video and queue transcription |
 | `GET` | `/api/recordings` | List recordings (`search`, `limit`, `offset`) |
-| `GET` | `/api/recordings/{id}` | Recording with transcript and status |
-| `DELETE` | `/api/recordings/{id}` | Delete a recording and its upload |
+| `GET` | `/api/recordings/{id}` | Recording with transcript, status and `media_kind` |
+| `DELETE` | `/api/recordings/{id}` | Delete a recording and all its derived files |
 | `PATCH` | `/api/recordings/{id}/speakers` | Rename speakers |
-| `GET` | `/api/recordings/{id}/audio` | Stream the audio file |
+| `GET` | `/api/recordings/{id}/audio` | Stream the uploaded media (`download=true` to save) |
 | `GET` | `/api/recordings/{id}/subtitles.vtt` | WebVTT track for the video player (`offset_ms`, `speakers`) |
 | `POST` | `/api/recordings/{id}/subtitles` | Inject subtitles into a video (`soft` track or `burn` in) |
 | `GET` | `/api/recordings/{id}/subtitled` | Stream the subtitled MP4 (`download=true` to save) |
 | `DELETE` | `/api/recordings/{id}/subtitles` | Remove the generated subtitled video |
+| `POST` / `GET` / `DELETE` | `/api/recordings/{id}/canvas-video` | Pack an audio recording into a black-canvas MP4 with soft subtitles |
 | `GET` | `/api/recordings/{id}/export?format=` | Export `srt`, `vtt`, `ass`, `txt` or `md` |
+| `POST` | `/api/recordings/{id}/custom-subtitles` | Generate a custom-styled ASS subtitle via OpenRouter (stored per generation) |
+| `GET` | `/api/recordings/{id}/custom-subtitles` | List every generated custom subtitle |
+| `POST` | `/api/recordings/{id}/custom-subtitles/{subtitle_id}/apply` | Burn a custom subtitle into the video (or a black canvas for audio) |
+| `GET` | `/api/recordings/{id}/custom-subtitles/{subtitle_id}/video` | Stream the burned video (`download=true` to save) |
+| `GET` | `/api/recordings/{id}/custom-subtitles/{subtitle_id}/ass` | Download the custom `.ass` file |
+| `PATCH` | `/api/recordings/{id}/custom-subtitles/{subtitle_id}` | Rename a custom subtitle |
+| `DELETE` | `/api/recordings/{id}/custom-subtitles/{subtitle_id}` | Delete a custom subtitle and its video |
+| `POST` | `/api/recordings/{id}/identify-speakers` | Suggest speaker names from the transcript |
 | `GET` | `/api/recordings/{id}/analysis` | Cached analysis and talk time |
 | `POST` | `/api/recordings/{id}/analysis` | Queue AI analysis |
 | `GET` / `PUT` | `/api/settings` | App settings (model, language, compute) |
@@ -104,3 +124,13 @@ call external services.
   so the next job uses the new settings.
 - CTranslate2 expects `cuda` plus a device index, so `cuda:0` is mapped to
   `device="cuda", device_index=0` internally.
+- Video and audio files are accepted (`mp4`, `webm`, `mov`, `mkv`, `m4v`, `avi`
+  and the audio formats); `media_kind` on a recording tells the frontend which
+  player to use.
+- Custom subtitles are generated as an ASS style plan from OpenRouter and
+  applied to the original cues by the backend, so text and timings never
+  change. Every generation is stored in the `custom_subtitles` table.
+- Subtitle injection and canvas videos are written as derived MP4 files next
+  to the upload; the original file is never modified.
+- The diarization token check verifies access to
+  `pyannote/speaker-diarization-community-1`, the model WhisperX 3.8+ loads.
