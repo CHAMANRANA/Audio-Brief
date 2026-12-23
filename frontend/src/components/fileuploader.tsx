@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Transcript } from './transcript';
@@ -50,10 +50,12 @@ export default function AudioPlayer() {
     const [audioUrl, setAudioUrl] = useAtom(audioUrlAtom);
 
     const isPlaying = useAtomValue(isPlayingAtom);
+    const setIsPlaying = useSetAtom(isPlayingAtom);
     const currentTime = useAtomValue(currentTimeAtom);
     const duration = useAtomValue(durationAtom);
     const [playbackRate, setPlaybackRate] = useAtom(playbackRateAtom);
     const playerApi = useAtomValue(playerApiAtom);
+    const videoRef = useRef<HTMLVideoElement>(null);
 
     const setSegmentsAtom = useSetAtom(segmentsAtom);
     const setDiarizeAtom = useSetAtom(diarizeAtom);
@@ -97,6 +99,7 @@ export default function AudioPlayer() {
         const newUrl = URL.createObjectURL(file);
 
         setAudioUrl(newUrl);
+        setIsPlaying(false);
         setTranscribe(false);
         setAudioStatus('Upload');
         setSegmentsAtom([]);
@@ -148,6 +151,12 @@ export default function AudioPlayer() {
     }, []);
 
     const onPlayPause = () => {
+        const video = videoRef.current;
+        if (video) {
+            if (video.paused) void video.play();
+            else video.pause();
+            return;
+        }
         playerApi.togglePlay();
     };
 
@@ -277,11 +286,18 @@ export default function AudioPlayer() {
                 <div className='d-flex flex-column gap-2'>
                     <video
                         key={audioUrl}
+                        ref={videoRef}
                         className='w-100 rounded bg-black'
                         style={{ maxHeight: '60vh' }}
                         src={audioUrl}
                         controls
                         preload='metadata'
+                        onLoadedMetadata={(e) => {
+                            e.currentTarget.playbackRate = playbackRate;
+                        }}
+                        onPlay={() => setIsPlaying(true)}
+                        onPause={() => setIsPlaying(false)}
+                        onEnded={() => setIsPlaying(false)}
                     />
                     <span className='text-body-secondary small text-center'>
                         Video preview — subtitles appear on the result page after processing.
@@ -346,7 +362,8 @@ export default function AudioPlayer() {
                                         className={`dropdown-item ${playbackRate === speed ? 'active' : ''}`}
                                         onClick={() => {
                                             setPlaybackRate(speed);
-                                            playerApi.setPlaybackRate(speed);
+                                            if (videoRef.current) videoRef.current.playbackRate = speed;
+                                            else playerApi.setPlaybackRate(speed);
                                         }}
                                     >
                                         {speed}x
