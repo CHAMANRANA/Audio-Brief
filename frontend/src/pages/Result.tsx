@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { toast } from "react-toastify";
 import {
     apiErrorMessage,
@@ -25,8 +25,16 @@ import { CustomSubtitle } from "../components/customSubtitle";
 import { Transcript } from "../components/transcript";
 import { Save } from "../components/save";
 import { AnalysisPanel } from "../components/analysisPanel";
-import { segmentsAtom, diarizeAtom, playerApiAtom } from "../atoms/playerAtoms";
+import {
+    segmentsAtom,
+    diarizeAtom,
+    playerApiAtom,
+    isPlayingAtom,
+    playbackRateAtom,
+} from "../atoms/playerAtoms";
 import { speakerAtom } from "../atoms/speakerAtom";
+
+const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3];
 
 const VIDEO_MIME_TYPES: Record<string, string> = {
     mp4: "video/mp4",
@@ -68,6 +76,8 @@ function ResultView({ id }: { id: string }) {
     const setDiarize = useSetAtom(diarizeAtom);
     const setRecords = useSetAtom(speakerAtom);
     const playerApi = useAtomValue(playerApiAtom);
+    const isPlaying = useAtomValue(isPlayingAtom);
+    const [playbackRate, setPlaybackRate] = useAtom(playbackRateAtom);
     const hydrated = useRef(false);
 
     const applyRecording = useCallback(
@@ -346,6 +356,43 @@ function ResultView({ id }: { id: string }) {
                     )}
 
                     <div className="d-flex flex-wrap align-items-center justify-content-center gap-2">
+                        {!isVideoRecording && (customVideoSrc || (viewAsVideo && canvasSrc)) && (
+                            <>
+                                <button
+                                    type="button"
+                                    className="btn btn-primary btn-sm"
+                                    onClick={() => playerApi.togglePlay()}
+                                >
+                                    {isPlaying ? "Pause" : "Play"}
+                                </button>
+                                <div className="dropdown">
+                                    <button
+                                        className="btn btn-outline-secondary btn-sm dropdown-toggle"
+                                        type="button"
+                                        data-bs-toggle="dropdown"
+                                        aria-expanded="false"
+                                    >
+                                        {playbackRate}x
+                                    </button>
+                                    <ul className="dropdown-menu">
+                                        {SPEEDS.map((speed) => (
+                                            <li key={speed}>
+                                                <button
+                                                    type="button"
+                                                    className={`dropdown-item ${playbackRate === speed ? "active" : ""}`}
+                                                    onClick={() => {
+                                                        setPlaybackRate(speed);
+                                                        playerApi.setPlaybackRate(speed);
+                                                    }}
+                                                >
+                                                    {speed}x
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </>
+                        )}
                         <label htmlFor="subtitleTrack" className="form-label mb-0 fw-semibold">
                             Subtitles
                         </label>

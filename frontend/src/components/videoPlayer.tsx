@@ -12,6 +12,7 @@ import {
     currentTimeAtom,
     durationAtom,
     isPlayingAtom,
+    playbackRateAtom,
     playerApiAtom,
 } from "../atoms/playerAtoms";
 import { useColorScheme } from "../hooks/useColorScheme";
@@ -76,6 +77,7 @@ export function VideoPlayer({
     const setCurrentTime = useSetAtom(currentTimeAtom);
     const setDuration = useSetAtom(durationAtom);
     const setPlayerApi = useSetAtom(playerApiAtom);
+    const playbackRate = useAtomValue(playbackRateAtom);
 
     const cues = useMemo(() => buildCues(segments, speakerNames), [segments, speakerNames]);
     // A stable source object: a new object on every render makes Vidstack reload the media.
@@ -122,6 +124,7 @@ export function VideoPlayer({
                 ref={player}
                 title={title}
                 src={source}
+                playbackRate={playbackRate}
                 crossOrigin
                 playsInline
                 className="video-player"
