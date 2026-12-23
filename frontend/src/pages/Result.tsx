@@ -2,8 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useAtomValue, useSetAtom } from "jotai";
 import { toast } from "react-toastify";
-import { apiErrorMessage, audioUrl, canvasVideoUrl, createCanvasVideo, getRecording, updateSpeakerNames } from "../api/client";
-import type { RecordingDetail } from "../types";
+import {
+    apiErrorMessage,
+    applyCustomSubtitle,
+    audioUrl,
+    canvasVideoUrl,
+    createCanvasVideo,
+    customSubtitleVideoUrl,
+    getRecording,
+    listCustomSubtitles,
+    updateSpeakerNames,
+} from "../api/client";
+import type { CustomSubtitleOut, CustomSubtitleSummary, RecordingDetail } from "../types";
 import { isProcessing, statusClass, statusLabel } from "../utils/status";
 import { formatTime } from "../utils/formatTime";
 import { getSpeakers } from "../utils/getSpeaker";
@@ -46,10 +56,13 @@ function ResultView({ id }: { id: string }) {
     const [error, setError] = useState<string | null>(null);
     const [tab, setTab] = useState<"transcript" | "analysis">("transcript");
     const [subtitledSrc, setSubtitledSrc] = useState<string | null>(null);
-    const [customVideoSrc, setCustomVideoSrc] = useState<string | null>(null);
     const [canvasSrc, setCanvasSrc] = useState<string | null>(null);
     const [viewAsVideo, setViewAsVideo] = useState(false);
     const [canvasBusy, setCanvasBusy] = useState(false);
+    const [customSubtitles, setCustomSubtitles] = useState<CustomSubtitleSummary[]>([]);
+    const [selectedSubtitleId, setSelectedSubtitleId] = useState<string | null>(null);
+    const [customVideoUrls, setCustomVideoUrls] = useState<Record<string, string>>({});
+    const [applyingId, setApplyingId] = useState<string | null>(null);
 
     const setSegments = useSetAtom(segmentsAtom);
     const setDiarize = useSetAtom(diarizeAtom);
@@ -101,6 +114,28 @@ function ResultView({ id }: { id: string }) {
         };
     }, [id, applyRecording]);
 
+    // Every generated custom subtitle is stored; load them so the dropdown can
+    // offer the original subtitles and each generated one.
+    useEffect(() => {
+        let active = true;
+        listCustomSubtitles(id)
+            .then((items) => {
+                if (!active) return;
+                setCustomSubtitles(items);
+                const urls: Record<string, string> = {};
+                for (const item of items) {
+                    if (item.has_video) urls[item.id] = customSubtitleVideoUrl(id, item.id);
+                }
+                setCustomVideoUrls(urls);
+            })
+            .catch(() => {
+                // The list is optional; the page still works without it.
+            });
+        return () => {
+            active = false;
+        };
+    }, [id]);
+
     const status = recording?.status;
     useEffect(() => {
         if (status !== "queued" && status !== "processing") return;
@@ -127,6 +162,12 @@ function ResultView({ id }: { id: string }) {
     const speakerNames = recording?.speaker_names ?? {};
 
     async function toggleVideoView() {
+        if (selectedSubtitleId) {
+            // A custom subtitle video is showing; go back to the audio view.
+            setSelectedSubtitleId(null);
+            setViewAsVideo(false);
+            return;
+        }
         if (viewAsVideo) {
             setViewAsVideo(false);
             return;
@@ -147,6 +188,57 @@ function ResultView({ id }: { id: string }) {
             setCanvasBusy(false);
         }
     }
+
+    /** Burn a custom subtitle into the video (or a black canvas for audio) and show it. */
+    async function applyAndSelect(entry: CustomSubtitleSummary) {
+        setApplyingId(entry.id);
+        try {
+            await applyCustomSubtitle(id, entry.id);
+            setCustomVideoUrls((prev) => ({
+                ...prev,
+                [entry.id]: `${customSubtitleVideoUrl(id, entry.id)}?t=${Date.now()}`,
+            }));
+            setCustomSubtitles((prev) =>
+                prev.map((item) => (item.id === entry.id ? { ...item, has_video: true } : item))
+            );
+            setSelectedSubtitleId(entry.id);
+        } finally {
+            setApplyingId(null);
+        }
+    }
+
+    async function handleCustomSubtitleCreated(entry: CustomSubtitleOut) {
+        const summary: CustomSubtitleSummary = {
+            id: entry.id,
+            instructions: entry.instructions,
+            model: entry.model,
+            styles: entry.styles,
+            has_video: false,
+            video_url: null,
+            created_at: entry.created_at,
+        };
+        setCustomSubtitles((prev) => [...prev.filter((item) => item.id !== entry.id), summary]);
+        await applyAndSelect(summary);
+    }
+
+    function handleSubtitleChange(value: string) {
+        if (value === "original") {
+            setSelectedSubtitleId(null);
+            return;
+        }
+        const entry = customSubtitles.find((item) => item.id === value);
+        if (!entry) return;
+        if (customVideoUrls[value]) {
+            setSelectedSubtitleId(value);
+            return;
+        }
+        void applyAndSelect(entry).catch((err) => {
+            toast.error(apiErrorMessage(err, "Could not apply the custom subtitle to the video"));
+        });
+    }
+
+    const customVideoSrc = selectedSubtitleId ? customVideoUrls[selectedSubtitleId] ?? null : null;
+    const isVideoRecording = recording?.media_kind === "video";
 
     return (
         <div className="container d-flex flex-column gap-3 py-3">
@@ -210,25 +302,33 @@ function ResultView({ id }: { id: string }) {
                 <div className="alert alert-info d-flex align-items-center gap-2">
                     <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
                     <span>
-                        {statusLabel(recording)}… this page updates automatically when the transcript is ready.
+                        {statusLabel(recording)}... this page updates automatically when the transcript is ready.
                     </span>
                 </div>
             )}
 
             {recording && recording.status === "completed" && recording.transcript && (
                 <>
-                    {recording.media_kind === "video" ? (
+                    {customVideoSrc ? (
                         <VideoPlayer
-                            src={customVideoSrc ?? subtitledSrc ?? audioUrl(recording.id)}
+                            src={customVideoSrc}
+                            title={recording.original_filename}
+                            segments={recording.transcript?.segments}
+                            speakerNames={recording.speaker_names}
+                            mimeType="video/mp4"
+                            hideCaptions
+                        />
+                    ) : isVideoRecording ? (
+                        <VideoPlayer
+                            src={subtitledSrc ?? audioUrl(recording.id)}
                             title={recording.original_filename}
                             segments={recording.transcript?.segments}
                             speakerNames={recording.speaker_names}
                             mimeType={
-                                customVideoSrc || subtitledSrc
+                                subtitledSrc
                                     ? "video/mp4"
                                     : VIDEO_MIME_TYPES[recording.file_type] ?? "video/mp4"
                             }
-                            hideCaptions={Boolean(customVideoSrc)}
                         />
                     ) : viewAsVideo && canvasSrc ? (
                         <VideoPlayer
@@ -244,6 +344,42 @@ function ResultView({ id }: { id: string }) {
                             name={recording.original_filename}
                         />
                     )}
+
+                    <div className="d-flex flex-wrap align-items-center justify-content-center gap-2">
+                        <label htmlFor="subtitleTrack" className="form-label mb-0 fw-semibold">
+                            Subtitles
+                        </label>
+                        <select
+                            id="subtitleTrack"
+                            className="form-select form-select-sm w-auto"
+                            value={selectedSubtitleId ?? "original"}
+                            disabled={applyingId !== null}
+                            onChange={(e) => handleSubtitleChange(e.target.value)}
+                        >
+                            <option value="original">Original</option>
+                            {customSubtitles.map((entry, index) => (
+                                <option key={entry.id} value={entry.id}>
+                                    {`Custom ${index + 1}${
+                                        entry.styles.length > 0 ? ` · ${entry.styles.join(", ")}` : ""
+                                    }`}
+                                </option>
+                            ))}
+                        </select>
+                        {applyingId && (
+                            <span className="text-body-secondary small d-inline-flex align-items-center gap-1">
+                                <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                Applying custom subtitle to the video...
+                            </span>
+                        )}
+                        {selectedSubtitleId && customVideoSrc && (
+                            <a
+                                className="btn btn-sm btn-outline-secondary"
+                                href={customSubtitleVideoUrl(id, selectedSubtitleId, true)}
+                            >
+                                Download video with custom subtitles
+                            </a>
+                        )}
+                    </div>
 
                     <ul className="nav nav-tabs" role="tablist">
                         <li className="nav-item" role="presentation">
@@ -274,12 +410,12 @@ function ResultView({ id }: { id: string }) {
                         <div className="d-flex flex-column gap-3">
                             <div className="d-flex flex-wrap justify-content-center align-items-center gap-2">
                                 <Save />
-                                {recording.media_kind === "video" ? (
+                                {isVideoRecording ? (
                                     <SubtitleExport
                                         recordingId={recording.id}
                                         onGenerated={(url) => {
                                             setSubtitledSrc(url);
-                                            setCustomVideoSrc(null);
+                                            setSelectedSubtitleId(null);
                                         }}
                                     />
                                 ) : (
@@ -291,21 +427,20 @@ function ResultView({ id }: { id: string }) {
                                     >
                                         {canvasBusy
                                             ? "Preparing..."
-                                            : viewAsVideo
+                                            : viewAsVideo || customVideoSrc
                                                 ? "Audio view"
                                                 : "View as video"}
                                     </button>
                                 )}
                                 <CustomSubtitle
                                     recordingId={recording.id}
-                                    mediaKind={recording.media_kind}
-                                    onApplied={setCustomVideoSrc}
+                                    onCreated={handleCustomSubtitleCreated}
                                 />
                                 <a
                                     className="btn btn-outline-secondary"
                                     href={audioUrl(recording.id, true)}
                                 >
-                                    Download {recording.media_kind === "video" ? "video" : "audio"}
+                                    Download {isVideoRecording ? "video" : "audio"}
                                 </a>
                             </div>
                             <Transcript

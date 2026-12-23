@@ -49,6 +49,18 @@ function buildCues(segments: Segment[] | undefined, speakerNames: Record<string,
     });
 }
 
+/** Subscribes to the current time on its own so time ticks do not re-render the player. */
+function CaptionOverlay({ cues }: { cues: Cue[] }) {
+    const currentTime = useAtomValue(currentTimeAtom);
+    const activeCue = cues.find((cue) => currentTime >= cue.start && currentTime < cue.end) ?? null;
+    if (!activeCue) return null;
+    return (
+        <div className="video-player-captions" aria-live="polite">
+            <span>{activeCue.text}</span>
+        </div>
+    );
+}
+
 export function VideoPlayer({
     src,
     title,
@@ -59,7 +71,6 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
     const player = useRef<MediaPlayerInstance>(null);
     const colorScheme = useColorScheme();
-    const currentTime = useAtomValue(currentTimeAtom);
 
     const setIsPlaying = useSetAtom(isPlayingAtom);
     const setCurrentTime = useSetAtom(currentTimeAtom);
@@ -67,7 +78,8 @@ export function VideoPlayer({
     const setPlayerApi = useSetAtom(playerApiAtom);
 
     const cues = useMemo(() => buildCues(segments, speakerNames), [segments, speakerNames]);
-    const activeCue = cues.find((cue) => currentTime >= cue.start && currentTime < cue.end) ?? null;
+    // A stable source object: a new object on every render makes Vidstack reload the media.
+    const source = useMemo(() => ({ src, type: mimeType }) as VideoSrc, [src, mimeType]);
 
     useEffect(() => {
         setPlayerApi({
@@ -87,8 +99,9 @@ export function VideoPlayer({
         return () => {
             setPlayerApi({ seek: () => { }, togglePlay: () => { }, setPlaybackRate: () => { } });
         };
-    }, [setPlayerApi]);
+    }, [setPlayerApi, src]);
 
+    // Re-subscribe when `src` changes: the player is keyed by src, so it remounts.
     useEffect(() => {
         const instance = player.current;
         if (!instance) return;
@@ -100,7 +113,7 @@ export function VideoPlayer({
             offDuration();
             offPaused();
         };
-    }, [setCurrentTime, setDuration, setIsPlaying]);
+    }, [setCurrentTime, setDuration, setIsPlaying, src]);
 
     return (
         <div className="video-player-wrapper">
@@ -108,7 +121,7 @@ export function VideoPlayer({
                 key={src}
                 ref={player}
                 title={title}
-                src={{ src, type: mimeType } as VideoSrc}
+                src={source}
                 crossOrigin
                 playsInline
                 className="video-player"
@@ -118,11 +131,7 @@ export function VideoPlayer({
                 <DefaultVideoLayout icons={defaultLayoutIcons} noModal />
             </MediaPlayer>
 
-            {activeCue && !hideCaptions && (
-                <div className="video-player-captions" aria-live="polite">
-                    <span>{activeCue.text}</span>
-                </div>
-            )}
+            {!hideCaptions && <CaptionOverlay cues={cues} />}
         </div>
     );
 }

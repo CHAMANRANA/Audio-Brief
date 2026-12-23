@@ -119,9 +119,22 @@ export interface DeviceInfo {
     memory_gb: number | null;
 }
 
-export interface CustomSubtitleOut {
-    content: string;
+export interface CustomSubtitleSummary {
+    id: string;
+    instructions: string;
     model: string;
+    styles: string[];
+    has_video: boolean;
+    video_url: string | null;
+    created_at: string;
+}
+
+export interface CustomSubtitleList {
+    items: CustomSubtitleSummary[];
+}
+
+export interface CustomSubtitleOut extends CustomSubtitleSummary {
+    content: string;
     filename: string;
 }
 

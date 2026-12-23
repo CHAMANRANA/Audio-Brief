@@ -1,26 +1,18 @@
 import { useState } from "react";
 import { toast } from "react-toastify";
-import {
-    apiErrorMessage,
-    applyCustomSubtitles,
-    customVideoUrl,
-    generateCustomSubtitles,
-} from "../api/client";
+import { apiErrorMessage, generateCustomSubtitles } from "../api/client";
 import type { CustomSubtitleOut } from "../types";
 
 interface CustomSubtitleProps {
     recordingId: string;
-    mediaKind: "audio" | "video";
-    /** Called with the URL of the video that has the custom subtitle burned in. */
-    onApplied?: (url: string) => void;
+    /** Adds the new subtitle to the list, selects it and applies it to the video. */
+    onCreated: (entry: CustomSubtitleOut) => Promise<void>;
 }
 
 const EXAMPLE =
     "Speaker 1: bold yellow text at the top of the screen. Speaker 2: italic cyan text at the bottom.";
 
-const VIDEO_MESSAGE = "Custom subtitle generated successfully — view it in the video";
-const AUDIO_MESSAGE =
-    "Custom subtitle generated successfully — download the .ASS file to use it in your video player";
+const SUCCESS_MESSAGE = "Custom subtitle generated successfully — view it in the video";
 
 function downloadAss(result: CustomSubtitleOut) {
     const blob = new Blob([result.content], { type: "text/x-ssa;charset=utf-8" });
@@ -32,15 +24,7 @@ function downloadAss(result: CustomSubtitleOut) {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-function styleNames(content: string): string[] {
-    return content
-        .split(/\r?\n/)
-        .filter((line) => line.startsWith("Style:"))
-        .map((line) => line.slice("Style:".length).split(",")[0].trim())
-        .filter(Boolean);
-}
-
-export function CustomSubtitle({ recordingId, mediaKind, onApplied }: CustomSubtitleProps) {
+export function CustomSubtitle({ recordingId, onCreated }: CustomSubtitleProps) {
     const [open, setOpen] = useState(false);
     const [instructions, setInstructions] = useState("");
     const [busy, setBusy] = useState(false);
@@ -49,7 +33,6 @@ export function CustomSubtitle({ recordingId, mediaKind, onApplied }: CustomSubt
     const [message, setMessage] = useState<{ kind: "success" | "warning"; text: string } | null>(
         null
     );
-    const [applied, setApplied] = useState(false);
 
     async function generate() {
         const text = instructions.trim();
@@ -59,31 +42,23 @@ export function CustomSubtitle({ recordingId, mediaKind, onApplied }: CustomSubt
         }
         setBusy(true);
         setMessage(null);
-        setApplied(false);
         try {
             const out = await generateCustomSubtitles(recordingId, text);
             setResult(out);
             downloadAss(out);
 
-            if (mediaKind === "video") {
-                setApplying(true);
-                try {
-                    await applyCustomSubtitles(recordingId);
-                    onApplied?.(`${customVideoUrl(recordingId)}?t=${Date.now()}`);
-                    setApplied(true);
-                    setMessage({ kind: "success", text: VIDEO_MESSAGE });
-                    toast.success(VIDEO_MESSAGE);
-                } catch (error) {
-                    const detail = apiErrorMessage(error, "unknown error");
-                    const warning = `Custom subtitle generated, but it could not be applied to the video: ${detail}`;
-                    setMessage({ kind: "warning", text: warning });
-                    toast.error(warning);
-                } finally {
-                    setApplying(false);
-                }
-            } else {
-                setMessage({ kind: "success", text: AUDIO_MESSAGE });
-                toast.success(AUDIO_MESSAGE);
+            setApplying(true);
+            try {
+                await onCreated(out);
+                setMessage({ kind: "success", text: SUCCESS_MESSAGE });
+                toast.success(SUCCESS_MESSAGE);
+            } catch (error) {
+                const detail = apiErrorMessage(error, "unknown error");
+                const warning = `Custom subtitle generated, but it could not be applied to the video: ${detail}`;
+                setMessage({ kind: "warning", text: warning });
+                toast.error(warning);
+            } finally {
+                setApplying(false);
             }
         } catch (error) {
             toast.error(apiErrorMessage(error, "Could not generate the custom subtitle"));
@@ -122,10 +97,8 @@ export function CustomSubtitle({ recordingId, mediaKind, onApplied }: CustomSubt
                             />
                             <div className="form-text mt-0">
                                 Generates an .ASS subtitle with only the formatting changed — text and timings
-                                stay exactly the same.
-                                {mediaKind === "video"
-                                    ? " The styled subtitle is then burned into the video so you can view it."
-                                    : ""}
+                                stay exactly the same. The styled subtitle is then burned into the video so you
+                                can view it. Every generation is kept in the subtitles dropdown.
                             </div>
                             <div className="d-flex flex-wrap align-items-center gap-2">
                                 <button
@@ -155,14 +128,6 @@ export function CustomSubtitle({ recordingId, mediaKind, onApplied }: CustomSubt
                                         Download {result.filename}
                                     </button>
                                 )}
-                                {applied && (
-                                    <a
-                                        className="btn btn-outline-secondary"
-                                        href={customVideoUrl(recordingId, true)}
-                                    >
-                                        Download video with custom subtitles
-                                    </a>
-                                )}
                             </div>
                             {message && (
                                 <div
@@ -175,8 +140,8 @@ export function CustomSubtitle({ recordingId, mediaKind, onApplied }: CustomSubt
                             {result && (
                                 <div className="small text-body-secondary">
                                     Generated with {result.model}
-                                    {styleNames(result.content).length > 0
-                                        ? ` · styles: ${styleNames(result.content).join(", ")}`
+                                    {result.styles.length > 0
+                                        ? ` · styles: ${result.styles.join(", ")}`
                                         : ""}
                                 </div>
                             )}

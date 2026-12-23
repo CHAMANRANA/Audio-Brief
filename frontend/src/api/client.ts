@@ -3,7 +3,9 @@ import type {
     AnalysisOut,
     AppSettings,
     CustomSubtitleApplyOut,
+    CustomSubtitleList,
     CustomSubtitleOut,
+    CustomSubtitleSummary,
     DeviceInfo,
     IdentifySpeakersOut,
     OpenRouterModel,
@@ -174,15 +176,31 @@ export async function generateCustomSubtitles(
     return data;
 }
 
-export function customVideoUrl(id: string, download = false): string {
-    return `${API_BASE}/recordings/${id}/custom-video${download ? "?download=true" : ""}`;
+export async function listCustomSubtitles(id: string): Promise<CustomSubtitleSummary[]> {
+    const { data } = await api.get<CustomSubtitleList>(`/recordings/${id}/custom-subtitles`);
+    return data.items;
 }
 
-export async function applyCustomSubtitles(id: string): Promise<CustomSubtitleApplyOut> {
+export function customSubtitleVideoUrl(
+    id: string,
+    subtitleId: string,
+    download = false
+): string {
+    return `${API_BASE}/recordings/${id}/custom-subtitles/${subtitleId}/video${download ? "?download=true" : ""}`;
+}
+
+export async function applyCustomSubtitle(
+    id: string,
+    subtitleId: string
+): Promise<CustomSubtitleApplyOut> {
     const { data } = await api.post<CustomSubtitleApplyOut>(
-        `/recordings/${id}/custom-subtitles/apply`
+        `/recordings/${id}/custom-subtitles/${subtitleId}/apply`
     );
     return data;
+}
+
+export async function deleteCustomSubtitle(id: string, subtitleId: string): Promise<void> {
+    await api.delete(`/recordings/${id}/custom-subtitles/${subtitleId}`);
 }
 
 export async function identifySpeakers(id: string): Promise<IdentifySpeakersOut> {
