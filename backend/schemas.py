@@ -237,9 +237,22 @@ class AssStylePlan(BaseModel):
     speaker_styles: dict[str, str] = Field(default_factory=dict)
 
 
-class CustomSubtitleOut(BaseModel):
-    content: str
+class CustomSubtitleSummary(BaseModel):
+    id: UUID
+    instructions: str
     model: str
+    styles: list[str] = Field(default_factory=list)
+    has_video: bool = False
+    video_url: str | None = None
+    created_at: datetime
+
+
+class CustomSubtitleList(BaseModel):
+    items: list[CustomSubtitleSummary]
+
+
+class CustomSubtitleOut(CustomSubtitleSummary):
+    content: str
     filename: str
 
 

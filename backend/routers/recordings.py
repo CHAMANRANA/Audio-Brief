@@ -9,7 +9,7 @@ from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 
 from config import ALLOWED_EXTENSIONS, media_kind, settings
-from models import Analysis, Recording, SubtitleExport
+from models import Analysis, CustomSubtitle, Recording, SubtitleExport
 from schemas import (
     RecordingDetail,
     RecordingList,
@@ -177,12 +177,15 @@ async def delete_recording(recording_id: UUID):
     stored = rec.stored_filename
     await Analysis.filter(recording_id=recording_id).delete()
     await SubtitleExport.filter(recording_id=recording_id).delete()
+    for entry in await CustomSubtitle.filter(recording_id=recording_id):
+        (settings.upload_dir / f"{recording_id}.custom-{entry.id}.mp4").unlink(missing_ok=True)
+        if entry.video_filename:
+            (settings.upload_dir / entry.video_filename).unlink(missing_ok=True)
+    await CustomSubtitle.filter(recording_id=recording_id).delete()
     await rec.delete()
     (settings.upload_dir / stored).unlink(missing_ok=True)
     _subtitled_path(recording_id).unlink(missing_ok=True)
     _canvas_path(recording_id).unlink(missing_ok=True)
-    (settings.upload_dir / f"{recording_id}.custom.mp4").unlink(missing_ok=True)
-    (settings.upload_dir / f"{recording_id}.custom.ass").unlink(missing_ok=True)
     return Response(status_code=204)
 
 

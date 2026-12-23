@@ -57,6 +57,25 @@ class SubtitleExport(Model):
         table = "subtitle_exports"
 
 
+class CustomSubtitle(Model):
+    """A generated custom-formatted ASS subtitle. Every generation is kept."""
+
+    id = fields.UUIDField(pk=True, default=uuid4)
+    recording = fields.ForeignKeyField(
+        "models.Recording", related_name="custom_subtitles", on_delete=fields.CASCADE
+    )
+    instructions = fields.TextField()
+    model = fields.CharField(max_length=128)
+    ass_content = fields.TextField()
+    styles = fields.JSONField(null=True)
+    video_filename = fields.CharField(max_length=255, null=True)
+    video_size = fields.BigIntField(default=0)
+    created_at = fields.DatetimeField(auto_now_add=True)
+
+    class Meta:
+        table = "custom_subtitles"
+
+
 class Setting(Model):
     key = fields.CharField(pk=True, max_length=64)
     value = fields.JSONField()

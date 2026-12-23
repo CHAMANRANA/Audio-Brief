@@ -188,6 +188,58 @@ def pack_audio_as_video(
         raise SubtitleError("FFmpeg produced no output")
 
 
+def burn_audio_as_video(
+    source: Path,
+    subtitles: Path,
+    destination: Path,
+) -> None:
+    """Pack an audio file into a black-canvas MP4 with subtitles burned in.
+
+    Used for audio recordings viewed as video with a custom ASS subtitle.
+    """
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.unlink(missing_ok=True)
+
+    # Run from the subtitle folder: this FFmpeg build rejects an absolute
+    # Windows path with an escaped drive colon in the subtitles filter.
+    _run(
+        [
+            FFMPEG,
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=1280x720:r=25",
+            "-i",
+            str(source),
+            "-vf",
+            f"subtitles={_escape_filter_name(subtitles.name)}",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-tune",
+            "stillimage",
+            "-crf",
+            "20",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-shortest",
+            "-movflags",
+            "+faststart",
+            str(destination),
+        ],
+        cwd=subtitles.parent,
+    )
+
+    if not destination.exists() or destination.stat().st_size == 0:
+        raise SubtitleError("FFmpeg produced no output")
+
+
 def has_subtitle_stream(path: Path) -> bool:
     """True when the file contains at least one subtitle stream."""
     try:

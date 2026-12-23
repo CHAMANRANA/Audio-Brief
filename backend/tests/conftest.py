@@ -76,10 +76,11 @@ def fake_transcription(monkeypatch):
 
 
 async def _wipe_db() -> None:
-    from models import Analysis, Recording, Secret, Setting, SubtitleExport
+    from models import Analysis, CustomSubtitle, Recording, Secret, Setting, SubtitleExport
     from config import settings
 
     await Analysis.all().delete()
+    await CustomSubtitle.all().delete()
     await SubtitleExport.all().delete()
     await Recording.all().delete()
     await Secret.all().delete()
