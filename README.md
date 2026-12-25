@@ -77,9 +77,20 @@ conda create -n whisperx python=3.10 -y
 conda activate whisperx
 ```
 
-### 3. Install PyTorch
+### 3. Install WhisperX and FFmpeg
 
-Pick the line for your machine:
+Install WhisperX and its audio/video dependency first:
+
+```bash
+pip install whisperx
+pip install requests
+conda install -c conda-forge ffmpeg -y
+pip install -r backend/requirements.txt
+```
+
+### 4. Install the PyTorch, torchvision and CUDA stack
+
+Pick one line for your machine. Use the NVIDIA CUDA build if you have a compatible NVIDIA GPU:
 
 ```bash
 # Windows / Linux with an NVIDIA GPU (CUDA 12.1)
@@ -92,14 +103,7 @@ pip install torch torchvision torchaudio
 pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
 ```
 
-### 4. Install WhisperX, FFmpeg and the backend dependencies
-
-```bash
-conda install -c conda-forge ffmpeg -y
-pip install whisperx
-pip install requests
-pip install -r backend/requirements.txt
-```
+Installing PyTorch after WhisperX ensures this section can explicitly add the CUDA, CPU or macOS build required by AudioBrief. The NVIDIA build includes the PyTorch CUDA runtime in the wheel; a system CUDA Toolkit is not normally required.
 
 Verify the installation:
 
